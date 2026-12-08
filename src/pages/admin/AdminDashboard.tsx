@@ -16,8 +16,6 @@ import StudentTeacherMonitoring from "@/components/admin/StudentTeacherMonitorin
 import PlacementManagement from "@/components/admin/PlacementManagement";
 import MOUManagement from "@/components/admin/MOUManagement";
 import CourseReviewsManagement from "@/components/admin/CourseReviewsManagement";
-import UserManagement from "@/components/admin/UserManagement";
-import CourseManagement from "@/components/admin/CourseManagement";
 
 export default function AdminDashboard() {
   const { userRole, loading } = useAuth();
@@ -88,29 +86,17 @@ export default function AdminDashboard() {
           </div>
 
           <Tabs defaultValue="analytics" className="space-y-6">
-            <div className="w-full overflow-x-auto scrollbar-thin">
-              <TabsList className="inline-flex w-auto h-auto p-1 gap-1">
-                <TabsTrigger value="analytics" className="whitespace-nowrap px-4">Analytics</TabsTrigger>
-                <TabsTrigger value="users" className="whitespace-nowrap px-4">Users</TabsTrigger>
-                <TabsTrigger value="courses" className="whitespace-nowrap px-4">Courses</TabsTrigger>
-                <TabsTrigger value="monitoring" className="whitespace-nowrap px-4">Monitoring</TabsTrigger>
-                <TabsTrigger value="placement" className="whitespace-nowrap px-4">Placement</TabsTrigger>
-                <TabsTrigger value="reviews" className="whitespace-nowrap px-4">Reviews</TabsTrigger>
-                <TabsTrigger value="mou" className="whitespace-nowrap px-4">MOU Partners</TabsTrigger>
-                <TabsTrigger value="instructor" className="whitespace-nowrap px-4">Add Instructor</TabsTrigger>
-              </TabsList>
-            </div>
+            <TabsList className="grid w-full grid-cols-6">
+              <TabsTrigger value="analytics">Analytics</TabsTrigger>
+              <TabsTrigger value="monitoring">Users</TabsTrigger>
+              <TabsTrigger value="placement">Placement</TabsTrigger>
+              <TabsTrigger value="reviews">Reviews</TabsTrigger>
+              <TabsTrigger value="mou">MOU Partners</TabsTrigger>
+              <TabsTrigger value="instructor">Add Instructor</TabsTrigger>
+            </TabsList>
 
             <TabsContent value="analytics" className="space-y-6">
               <PlatformAnalytics />
-            </TabsContent>
-
-            <TabsContent value="users" className="space-y-6">
-              <UserManagement />
-            </TabsContent>
-
-            <TabsContent value="courses" className="space-y-6">
-              <CourseManagement />
             </TabsContent>
 
             <TabsContent value="monitoring" className="space-y-6">

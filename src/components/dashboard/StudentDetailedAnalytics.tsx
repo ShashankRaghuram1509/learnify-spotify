@@ -11,7 +11,6 @@ interface AnalyticsData {
   completedCourses: number;
   videoMinutesWatched: number;
   testProgressBonus: number;
-  totalProgressWithBonus: number;
   testAttempts: {
     total: number;
     passed: number;
@@ -46,10 +45,7 @@ export default function StudentDetailedAnalytics() {
           table: 'enrollments',
           filter: `student_id=eq.${user?.id}`,
         },
-        () => {
-          console.log('Enrollment updated, refetching analytics...');
-          fetchAnalytics();
-        }
+        () => fetchAnalytics()
       )
       .on(
         'postgres_changes',
@@ -59,23 +55,7 @@ export default function StudentDetailedAnalytics() {
           table: 'student_test_attempts',
           filter: `student_id=eq.${user?.id}`,
         },
-        () => {
-          console.log('Test attempt updated, refetching analytics...');
-          fetchAnalytics();
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'assignment_submissions',
-          filter: `student_id=eq.${user?.id}`,
-        },
-        () => {
-          console.log('Assignment submission updated, refetching analytics...');
-          fetchAnalytics();
-        }
+        () => fetchAnalytics()
       )
       .subscribe();
 
@@ -90,17 +70,11 @@ export default function StudentDetailedAnalytics() {
     try {
       setLoading(true);
 
-      // Fetch enrollments with fresh data
+      // Fetch enrollments
       const { data: enrollments } = await supabase
         .from("enrollments")
-        .select("id, progress, completed_at, video_minutes_watched, test_progress_bonus, courses(title)")
+        .select("*, courses(title)")
         .eq("student_id", user.id);
-      
-      console.log('Student analytics - Fetched enrollments:', enrollments?.map(e => ({
-        progress: e.progress,
-        test_progress_bonus: e.test_progress_bonus,
-        course: e.courses?.title
-      })));
 
       // Fetch test attempts
       const { data: attempts } = await supabase
@@ -115,27 +89,9 @@ export default function StudentDetailedAnalytics() {
         .eq("student_id", user.id);
 
       const totalCourses = enrollments?.length || 0;
-      const completedCourses = enrollments?.filter(e => {
-        const combined = Math.min((e.progress || 0) + (e.test_progress_bonus || 0), 100);
-        return combined >= 100 || e.completed_at;
-      }).length || 0;
-
-      const videoMinutesWatched = enrollments?.reduce(
-        (sum, e) => sum + (e.video_minutes_watched || 0),
-        0
-      ) || 0;
-
-      const totalProgressWithBonus = enrollments?.reduce((sum, e) => {
-        const combined = Math.min((e.progress || 0) + (e.test_progress_bonus || 0), 100);
-        return sum + combined;
-      }, 0) || 0;
-
-      const testProgressBonus = enrollments?.reduce(
-        (sum, e) => sum + (e.test_progress_bonus || 0),
-        0
-      ) || 0;
-      
-      console.log('Student analytics - Calculated test progress bonus:', testProgressBonus, 'total progress with bonus:', totalProgressWithBonus);
+      const completedCourses = enrollments?.filter(e => e.completed_at)?.length || 0;
+      const videoMinutesWatched = enrollments?.reduce((sum, e) => sum + (e.video_minutes_watched || 0), 0) || 0;
+      const testProgressBonus = enrollments?.reduce((sum, e) => sum + (e.test_progress_bonus || 0), 0) || 0;
 
       const totalAttempts = attempts?.length || 0;
       const passedAttempts = attempts?.filter(a => a.passed)?.length || 0;
@@ -149,7 +105,6 @@ export default function StudentDetailedAnalytics() {
         completedCourses,
         videoMinutesWatched,
         testProgressBonus,
-        totalProgressWithBonus,
         testAttempts: {
           total: totalAttempts,
           passed: passedAttempts,
@@ -171,8 +126,8 @@ export default function StudentDetailedAnalytics() {
     return <div className="text-center py-8">Loading analytics...</div>;
   }
 
-  const completionRate = analytics.totalCourses > 0
-    ? Math.round((analytics.totalProgressWithBonus || 0) / analytics.totalCourses)
+  const completionRate = analytics.totalCourses > 0 
+    ? Math.round((analytics.completedCourses / analytics.totalCourses) * 100)
     : 0;
 
   const testSuccessRate = analytics.testAttempts.total > 0

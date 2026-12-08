@@ -54,10 +54,10 @@ export default function StudentPerformanceAnalytics() {
     if (!user) return;
 
     try {
-      // Get teacher's courses with prices
+      // Get teacher's courses
       const { data: courses } = await supabase
         .from("courses")
-        .select("id, price")
+        .select("id")
         .eq("teacher_id", user.id);
 
       if (!courses || courses.length === 0) {
@@ -66,34 +66,20 @@ export default function StudentPerformanceAnalytics() {
         return;
       }
 
-      const courseIds = courses.map((c) => c.id);
+      const courseIds = courses.map(c => c.id);
 
-      // Get enrollments for teacher's courses
-      const { data: enrollments } = await supabase
-        .from("enrollments")
-        .select("course_id")
-        .in("course_id", courseIds);
+      // Fetch payments for teacher's courses
+      const { data: payments } = await supabase
+        .from("payments")
+        .select("amount, status")
+        .in("course_id", courseIds)
+        .eq("status", "completed");
 
-      if (!enrollments || enrollments.length === 0) {
-        setTotalRevenue(0);
-        setCompletedPayments(0);
-        return;
+      if (payments) {
+        const revenue = payments.reduce((sum, p) => sum + Number(p.amount), 0);
+        setTotalRevenue(revenue);
+        setCompletedPayments(payments.length);
       }
-
-      // Map course prices
-      const priceMap = new Map<string, number>();
-      courses.forEach((course) => {
-        priceMap.set(course.id, Number(course.price) || 0);
-      });
-
-      // Total revenue is sum of course price per enrollment
-      const revenue = enrollments.reduce((sum, enrollment) => {
-        const coursePrice = priceMap.get(enrollment.course_id) ?? 0;
-        return sum + coursePrice;
-      }, 0);
-
-      setTotalRevenue(revenue);
-      setCompletedPayments(enrollments.length);
     } catch (error) {
       console.error("Error fetching revenue data:", error);
     }
@@ -109,11 +95,7 @@ export default function StudentPerformanceAnalytics() {
           schema: 'public',
           table: 'enrollments',
         },
-        () => {
-          console.log('Enrollment updated in teacher view, refetching...');
-          fetchStudentData();
-          fetchRevenueData();
-        }
+        () => fetchStudentData()
       )
       .on(
         'postgres_changes',
@@ -122,10 +104,7 @@ export default function StudentPerformanceAnalytics() {
           schema: 'public',
           table: 'student_test_attempts',
         },
-        () => {
-          console.log('Test attempt updated in teacher view, refetching...');
-          fetchStudentData();
-        }
+        () => fetchStudentData()
       )
       .on(
         'postgres_changes',
@@ -134,10 +113,7 @@ export default function StudentPerformanceAnalytics() {
           schema: 'public',
           table: 'assignment_submissions',
         },
-        () => {
-          console.log('Assignment submission updated in teacher view, refetching...');
-          fetchStudentData();
-        }
+        () => fetchStudentData()
       )
       .on(
         'postgres_changes',
@@ -146,10 +122,7 @@ export default function StudentPerformanceAnalytics() {
           schema: 'public',
           table: 'payments',
         },
-        () => {
-          console.log('Payment updated, refetching revenue...');
-          fetchRevenueData();
-        }
+        () => fetchRevenueData()
       )
       .subscribe();
 
@@ -177,16 +150,11 @@ export default function StudentPerformanceAnalytics() {
 
       const courseIds = courses.map(c => c.id);
 
-      // Get enrollments for teacher's courses with explicit fields
+      // Get enrollments for teacher's courses
       const { data: enrollments } = await supabase
         .from("enrollments")
-        .select("student_id, course_id, progress, video_minutes_watched, test_progress_bonus")
+        .select("*")
         .in("course_id", courseIds);
-      
-      console.log('Fetched enrollments with progress bonus:', enrollments?.map(e => ({
-        student_id: e.student_id,
-        bonus: e.test_progress_bonus
-      })));
 
       if (!enrollments || enrollments.length === 0) {
         setStudents([]);
@@ -268,7 +236,7 @@ export default function StudentPerformanceAnalytics() {
       setStudents(studentsArray);
 
       if (studentsArray.length > 0 && !selectedStudent) {
-        setSelectedStudent("all");
+        setSelectedStudent(studentsArray[0].id);
       }
     } catch (error) {
       console.error("Error fetching student data:", error);
@@ -291,80 +259,17 @@ export default function StudentPerformanceAnalytics() {
     );
   }
 
-  const currentStudent = selectedStudent === "all" ? null : students.find(s => s.id === selectedStudent);
+  const currentStudent = students.find(s => s.id === selectedStudent);
 
-  // Calculate aggregated data for "All Students" view
-  const allStudentsData = {
-    totalVideoMinutes: students.reduce((sum, s) => sum + s.enrollmentData.reduce((s2, e) => s2 + e.videoMinutesWatched, 0), 0),
-    averageProgress: students.length > 0
-      ? Math.round(
-          students.reduce((sum, s) => {
-            const studentAvg = s.enrollmentData.length > 0
-              ? s.enrollmentData.reduce((s2, e) => s2 + e.progress, 0) / s.enrollmentData.length
-              : 0;
-            return sum + studentAvg;
-          }, 0) / students.length
-        )
-      : 0,
-    totalTestBonus: students.reduce((sum, s) => sum + s.enrollmentData.reduce((s2, e) => s2 + e.testProgressBonus, 0), 0),
-    totalTestAttempts: students.reduce((sum, s) => sum + s.testAttempts.total, 0),
-    passedTestAttempts: students.reduce((sum, s) => sum + s.testAttempts.passed, 0),
-    totalViolations: students.reduce((sum, s) => sum + s.violations.count, 0),
-  };
+  if (!currentStudent) return null;
 
-  const allStudentsTestSuccessRate = allStudentsData.totalTestAttempts > 0
-    ? Math.round((allStudentsData.passedTestAttempts / allStudentsData.totalTestAttempts) * 100)
+  const totalVideoMinutes = currentStudent.enrollmentData.reduce((sum, e) => sum + e.videoMinutesWatched, 0);
+  const averageProgress = currentStudent.enrollmentData.length > 0
+    ? Math.round(currentStudent.enrollmentData.reduce((sum, e) => sum + e.progress, 0) / currentStudent.enrollmentData.length)
     : 0;
-
-  // Course-wise aggregated data
-  const courseWiseData = new Map<string, {
-    title: string;
-    totalProgress: number;
-    studentCount: number;
-    totalVideoMinutes: number;
-    totalTestBonus: number;
-  }>();
-
-  students.forEach(student => {
-    student.enrollmentData.forEach(enrollment => {
-      if (!courseWiseData.has(enrollment.courseTitle)) {
-        courseWiseData.set(enrollment.courseTitle, {
-          title: enrollment.courseTitle,
-          totalProgress: 0,
-          studentCount: 0,
-          totalVideoMinutes: 0,
-          totalTestBonus: 0,
-        });
-      }
-      const course = courseWiseData.get(enrollment.courseTitle)!;
-      course.totalProgress += enrollment.progress;
-      course.studentCount += 1;
-      course.totalVideoMinutes += enrollment.videoMinutesWatched;
-      course.totalTestBonus += enrollment.testProgressBonus;
-    });
-  });
-
-  const courseWiseArray = Array.from(courseWiseData.values()).map(course => ({
-    ...course,
-    avgProgress: Math.round(course.totalProgress / course.studentCount),
-  }));
-
-  // Compute values for individual student
-  const totalVideoMinutes = currentStudent
-    ? currentStudent.enrollmentData.reduce((sum, e) => sum + e.videoMinutesWatched, 0)
-    : 0;
-  const averageProgress = currentStudent
-    ? currentStudent.enrollmentData.length > 0
-      ? Math.round(currentStudent.enrollmentData.reduce((sum, e) => sum + e.progress, 0) / currentStudent.enrollmentData.length)
-      : 0
-    : 0;
-  const totalTestBonus = currentStudent
-    ? currentStudent.enrollmentData.reduce((sum, e) => sum + e.testProgressBonus, 0)
-    : 0;
-  const testSuccessRate = currentStudent
-    ? currentStudent.testAttempts.total > 0
-      ? Math.round((currentStudent.testAttempts.passed / currentStudent.testAttempts.total) * 100)
-      : 0
+  const totalTestBonus = currentStudent.enrollmentData.reduce((sum, e) => sum + e.testProgressBonus, 0);
+  const testSuccessRate = currentStudent.testAttempts.total > 0
+    ? Math.round((currentStudent.testAttempts.passed / currentStudent.testAttempts.total) * 100)
     : 0;
 
   return (
@@ -378,7 +283,7 @@ export default function StudentPerformanceAnalytics() {
           <CardContent>
             <div className="text-2xl font-bold text-emerald-600">₹{totalRevenue.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">
-              from {completedPayments} enrolled students
+              from {completedPayments} completed payments
             </p>
           </CardContent>
         </Card>
@@ -406,7 +311,6 @@ export default function StudentPerformanceAnalytics() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Students</SelectItem>
                 {students.map(student => (
                   <SelectItem key={student.id} value={student.id}>
                     {student.full_name}
@@ -416,14 +320,12 @@ export default function StudentPerformanceAnalytics() {
             </Select>
           </CardTitle>
         </CardHeader>
-        {currentStudent && (
-          <CardContent>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
-              <User className="h-4 w-4" />
-              {currentStudent.email}
-            </div>
-          </CardContent>
-        )}
+        <CardContent>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+            <User className="h-4 w-4" />
+            {currentStudent.email}
+          </div>
+        </CardContent>
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -433,18 +335,11 @@ export default function StudentPerformanceAnalytics() {
             <TrendingUp className="h-4 w-4 text-cyan-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-cyan-600">
-              {currentStudent ? averageProgress : allStudentsData.averageProgress}%
-            </div>
+            <div className="text-2xl font-bold text-cyan-600">{averageProgress}%</div>
             <p className="text-xs text-muted-foreground">
-              {currentStudent
-                ? `across ${currentStudent.enrollmentData.length} courses`
-                : `average across ${students.length} students`}
+              across {currentStudent.enrollmentData.length} courses
             </p>
-            <Progress
-              value={currentStudent ? averageProgress : allStudentsData.averageProgress}
-              className="mt-2 [&>div]:bg-cyan-500"
-            />
+            <Progress value={averageProgress} className="mt-2 [&>div]:bg-cyan-500" />
           </CardContent>
         </Card>
 
@@ -454,9 +349,7 @@ export default function StudentPerformanceAnalytics() {
             <Clock className="h-4 w-4 text-indigo-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-indigo-600">
-              {currentStudent ? totalVideoMinutes : allStudentsData.totalVideoMinutes}
-            </div>
+            <div className="text-2xl font-bold text-indigo-600">{totalVideoMinutes}</div>
             <p className="text-xs text-muted-foreground">minutes watched</p>
           </CardContent>
         </Card>
@@ -467,18 +360,11 @@ export default function StudentPerformanceAnalytics() {
             <Award className="h-4 w-4 text-rose-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-rose-600">
-              {currentStudent ? testSuccessRate : allStudentsTestSuccessRate}%
-            </div>
+            <div className="text-2xl font-bold text-rose-600">{testSuccessRate}%</div>
             <p className="text-xs text-muted-foreground">
-              {currentStudent
-                ? `${currentStudent.testAttempts.passed} / ${currentStudent.testAttempts.total} passed`
-                : `${allStudentsData.passedTestAttempts} / ${allStudentsData.totalTestAttempts} passed`}
+              {currentStudent.testAttempts.passed} / {currentStudent.testAttempts.total} passed
             </p>
-            <Progress
-              value={currentStudent ? testSuccessRate : allStudentsTestSuccessRate}
-              className="mt-2 [&>div]:bg-rose-500"
-            />
+            <Progress value={testSuccessRate} className="mt-2 [&>div]:bg-rose-500" />
           </CardContent>
         </Card>
 
@@ -488,15 +374,13 @@ export default function StudentPerformanceAnalytics() {
             <TrendingUp className="h-4 w-4 text-teal-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-teal-600">
-              +{currentStudent ? totalTestBonus : allStudentsData.totalTestBonus}%
-            </div>
+            <div className="text-2xl font-bold text-teal-600">+{totalTestBonus}%</div>
             <p className="text-xs text-muted-foreground">from test achievements</p>
           </CardContent>
         </Card>
       </div>
 
-      {currentStudent && currentStudent.violations.blockedUntil && (
+      {currentStudent.violations.blockedUntil && (
         <Card className="border-destructive">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-destructive">
@@ -518,198 +402,32 @@ export default function StudentPerformanceAnalytics() {
         </Card>
       )}
 
-      <Card className="border-l-4 border-l-blue-500">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-blue-500" />
-            Areas of Improvement {!currentStudent && "(All Students)"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {currentStudent ? (
-              <>
-                {averageProgress < 30 && (
-                  <div className="flex gap-3 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800">
-                    <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-amber-900 dark:text-amber-100">Low Course Progress</p>
-                      <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
-                        Student is behind schedule. Consider scheduling a check-in call to address any blockers.
-                      </p>
-                    </div>
-                  </div>
-                )}
-                
-                {testSuccessRate < 60 && currentStudent.testAttempts.total > 0 && (
-                  <div className="flex gap-3 p-3 bg-rose-50 dark:bg-rose-950/20 rounded-lg border border-rose-200 dark:border-rose-800">
-                    <AlertTriangle className="h-5 w-5 text-rose-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-rose-900 dark:text-rose-100">Low Test Success Rate</p>
-                      <p className="text-xs text-rose-700 dark:text-rose-300 mt-1">
-                        Student is struggling with assessments. Recommend reviewing course materials and offering additional practice exercises.
-                      </p>
-                    </div>
-                  </div>
-                )}
-                
-                {totalVideoMinutes < 60 && currentStudent.enrollmentData.length > 0 && (
-                  <div className="flex gap-3 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg border border-indigo-200 dark:border-indigo-800">
-                    <Clock className="h-5 w-5 text-indigo-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-indigo-900 dark:text-indigo-100">Limited Video Engagement</p>
-                      <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-1">
-                        Low video watch time indicates minimal engagement. Consider sending motivational messages or breaking content into shorter segments.
-                      </p>
-                    </div>
-                  </div>
-                )}
-                
-                {currentStudent.violations.count > 0 && (
-                  <div className="flex gap-3 p-3 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-800">
-                    <AlertTriangle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-red-900 dark:text-red-100">Proctoring Violations Detected</p>
-                      <p className="text-xs text-red-700 dark:text-red-300 mt-1">
-                        {currentStudent.violations.count} violation(s) recorded. Discuss academic integrity policies with the student.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {averageProgress >= 70 && testSuccessRate >= 80 && totalVideoMinutes >= 120 && currentStudent.violations.count === 0 && (
-                  <div className="flex gap-3 p-3 bg-emerald-50 dark:bg-emerald-950/20 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                    <Award className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-emerald-900 dark:text-emerald-100">Excellent Performance!</p>
-                      <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-1">
-                        Student is performing exceptionally well across all metrics. Consider offering advanced challenges or mentorship opportunities.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                {allStudentsData.averageProgress < 40 && (
-                  <div className="flex gap-3 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800">
-                    <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-amber-900 dark:text-amber-100">Below Average Progress</p>
-                      <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
-                        Overall student progress is below target. Consider reviewing course pacing and providing additional support materials.
-                      </p>
-                    </div>
-                  </div>
-                )}
-                
-                {allStudentsTestSuccessRate < 65 && allStudentsData.totalTestAttempts > 0 && (
-                  <div className="flex gap-3 p-3 bg-rose-50 dark:bg-rose-950/20 rounded-lg border border-rose-200 dark:border-rose-800">
-                    <AlertTriangle className="h-5 w-5 text-rose-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-rose-900 dark:text-rose-100">Low Overall Test Success Rate</p>
-                      <p className="text-xs text-rose-700 dark:text-rose-300 mt-1">
-                        Students are struggling with assessments. Review test difficulty and ensure course content adequately prepares students.
-                      </p>
-                    </div>
-                  </div>
-                )}
-                
-                {allStudentsData.totalVideoMinutes / students.length < 60 && students.length > 0 && (
-                  <div className="flex gap-3 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg border border-indigo-200 dark:border-indigo-800">
-                    <Clock className="h-5 w-5 text-indigo-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-indigo-900 dark:text-indigo-100">Low Average Video Engagement</p>
-                      <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-1">
-                        Average video watch time is low. Consider improving video content, adding interactive elements, or shortening video lengths.
-                      </p>
-                    </div>
-                  </div>
-                )}
-                
-                {allStudentsData.totalViolations > 0 && (
-                  <div className="flex gap-3 p-3 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-800">
-                    <AlertTriangle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-red-900 dark:text-red-100">Proctoring Violations Detected</p>
-                      <p className="text-xs text-red-700 dark:text-red-300 mt-1">
-                        {allStudentsData.totalViolations} total violation(s) across all students. Review academic integrity policies with your class.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {allStudentsData.averageProgress >= 70 && allStudentsTestSuccessRate >= 80 && (allStudentsData.totalVideoMinutes / students.length) >= 120 && allStudentsData.totalViolations === 0 && (
-                  <div className="flex gap-3 p-3 bg-emerald-50 dark:bg-emerald-950/20 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                    <Award className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-emerald-900 dark:text-emerald-100">Excellent Overall Performance!</p>
-                      <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-1">
-                        Your students are performing exceptionally well across all metrics. Keep up the great teaching!
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
       <Card>
         <CardHeader>
-          <CardTitle>
-            {currentStudent ? 'Course-wise Performance' : 'Course-wise Performance (All Students)'}
-          </CardTitle>
+          <CardTitle>Course-wise Performance</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {currentStudent ? (
-              currentStudent.enrollmentData.map((enrollment, index) => {
-                const colors = ['bg-violet-500', 'bg-orange-500', 'bg-sky-500', 'bg-pink-500', 'bg-lime-500'];
-                const borderColors = ['border-l-violet-500', 'border-l-orange-500', 'border-l-sky-500', 'border-l-pink-500', 'border-l-lime-500'];
-                const progressColor = colors[index % colors.length];
-                const borderColor = borderColors[index % borderColors.length];
-                
-                return (
-                  <div key={index} className={`border-l-4 ${borderColor} pl-4 space-y-2`}>
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm font-medium">{enrollment.courseTitle}</span>
-                      <Badge variant="outline">{enrollment.progress}%</Badge>
-                    </div>
-                    <Progress value={enrollment.progress} className={`[&>div]:${progressColor}`} />
-                    <div className="flex gap-4 text-xs text-muted-foreground">
-                      <span>📹 {enrollment.videoMinutesWatched} min</span>
-                      <span>🏆 +{enrollment.testProgressBonus}%</span>
-                    </div>
+            {currentStudent.enrollmentData.map((enrollment, index) => {
+              const colors = ['bg-violet-500', 'bg-orange-500', 'bg-sky-500', 'bg-pink-500', 'bg-lime-500'];
+              const borderColors = ['border-l-violet-500', 'border-l-orange-500', 'border-l-sky-500', 'border-l-pink-500', 'border-l-lime-500'];
+              const progressColor = colors[index % colors.length];
+              const borderColor = borderColors[index % borderColors.length];
+              
+              return (
+                <div key={index} className={`border-l-4 ${borderColor} pl-4 space-y-2`}>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium">{enrollment.courseTitle}</span>
+                    <Badge variant="outline">{enrollment.progress}%</Badge>
                   </div>
-                );
-              })
-            ) : (
-              courseWiseArray.map((course, index) => {
-                const colors = ['bg-violet-500', 'bg-orange-500', 'bg-sky-500', 'bg-pink-500', 'bg-lime-500'];
-                const borderColors = ['border-l-violet-500', 'border-l-orange-500', 'border-l-sky-500', 'border-l-pink-500', 'border-l-lime-500'];
-                const progressColor = colors[index % colors.length];
-                const borderColor = borderColors[index % borderColors.length];
-                
-                return (
-                  <div key={index} className={`border-l-4 ${borderColor} pl-4 space-y-2`}>
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm font-medium">{course.title}</span>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary">{course.studentCount} students</Badge>
-                        <Badge variant="outline">{course.avgProgress}%</Badge>
-                      </div>
-                    </div>
-                    <Progress value={course.avgProgress} className={`[&>div]:${progressColor}`} />
-                    <div className="flex gap-4 text-xs text-muted-foreground">
-                      <span>📹 {course.totalVideoMinutes} min total</span>
-                      <span>🏆 +{course.totalTestBonus}% total bonus</span>
-                    </div>
+                  <Progress value={enrollment.progress} className={`[&>div]:${progressColor}`} />
+                  <div className="flex gap-4 text-xs text-muted-foreground">
+                    <span>📹 {enrollment.videoMinutesWatched} min</span>
+                    <span>🏆 +{enrollment.testProgressBonus}%</span>
                   </div>
-                );
-              })
-            )}
+                </div>
+              );
+            })}
           </div>
         </CardContent>
       </Card>
