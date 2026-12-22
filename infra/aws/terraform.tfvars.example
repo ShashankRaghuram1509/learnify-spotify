@@ -1,0 +1,32 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Every setting is described in variables.tf.
+
+region      = "ap-south-1"
+environment = "prod"
+
+# The first admin account. Its password is generated and stored in Secrets Manager (see README.md).
+admin_email = "admin@example.com"
+
+# Payments: Razorpay test keys first (rzp_test_...), live keys when you go live. Keep the secret out of this
+# file by setting it in the shell instead:  $env:TF_VAR_razorpay_key_secret = "..."
+payments_provider = "razorpay"
+razorpay_key_id   = "rzp_test_replace_me"
+
+# A demo environment can skip Razorpay. Checkouts then succeed without charging anyone, so never in production:
+# payments_provider = "simulated"
+# demo_data         = true   # demo courses plus student/teacher/admin demo accounts
+
+# Empty on the first apply. Afterwards, the tag that push-images.ps1 printed.
+image_tag = ""
+
+# Optional: your own domain. The certificate must be in us-east-1 (CloudFront's rule).
+# domain_name     = "learn.example.com"
+# certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+
+# Optional: let the local web app (npm run web) call this stack while you test.
+# extra_web_origins = ["http://localhost:19006"]
+
+# Production sizing, once real people use it:
+# desired_count      = 2
+# db_instance_class  = "db.t4g.small"
+# db_multi_az        = true
+# mq_instance_type   = "mq.m7g.medium"

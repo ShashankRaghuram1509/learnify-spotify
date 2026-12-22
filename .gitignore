@@ -25,6 +25,10 @@ dist-ssr
 
 # Maven
 /backend/target/
+/backend/**/target/
+
+# Local settings for docker compose; may hold Razorpay keys (.env.example is the template)
+.env
 
 # Coverage
 coverage/
