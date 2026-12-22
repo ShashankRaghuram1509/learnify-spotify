@@ -1,0 +1,52 @@
+server:
+  port: ${PORT:8085}
+
+spring:
+  application:
+    name: payment-service
+  config:
+    import: optional:classpath:learnify-defaults.yml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/payments_db}
+
+learnify:
+  security:
+    jwk-set-uri: ${JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:learnify}
+    public-paths:
+      - GET /api/payments/plans
+      - GET /api/payments/checkout/**
+      - POST /api/payments/checkout/**
+  services:
+    course-url: ${COURSE_SERVICE_URL:http://localhost:8082}
+  payments:
+    provider: ${PAYMENTS_PROVIDER:razorpay}
+    allow-simulated: ${PAYMENTS_ALLOW_SIMULATED:false}
+    currency: INR
+    public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+    return-url-prefixes: ${PAYMENTS_RETURN_URL_PREFIXES:learnify://,exp://,http://localhost,http://127.0.0.1}
+    razorpay:
+      key-id: ${RAZORPAY_KEY_ID:}
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+    # Plans and prices from the original Learnify upgrade page. Each plan lasts one year.
+    plans:
+      - name: Lite
+        price: 999
+        features:
+          - Access to videos for selected courses
+          - Access to articles for selected courses
+          - Access to notes for selected courses
+      - name: Premium
+        price: 2999
+        popular: true
+        features:
+          - All Lite features
+          - One-on-one chat with instructors
+          - Video call support for doubts
+          - AI assistant for instant help
+      - name: Premium Pro
+        price: 5999
+        features:
+          - All Premium features
+          - Access to all courses on the platform
+          - Priority support

@@ -1,0 +1,204 @@
+# Local development stack: infrastructure + all Learnify services.
+#   docker compose up -d --build        (first build takes a few minutes)
+#   API gateway:      http://localhost:8080
+#   RabbitMQ console: http://localhost:15672   (learnify / learnify)
+#   RustFS console:   http://localhost:9001    (learnify / learnify-secret)
+# Copy .env.example to .env to change PUBLIC_HOST (needed for phones on your Wi-Fi) or payment settings.
+name: learnify
+
+x-java-service: &java-service
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+
+x-common-env: &common-env
+  DB_USERNAME: learnify
+  DB_PASSWORD: learnify
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USERNAME: learnify
+  RABBITMQ_PASSWORD: learnify
+  JWT_ISSUER: learnify
+  JWK_SET_URI: http://user-service:8081/.well-known/jwks.json
+  USER_SERVICE_URL: http://user-service:8081
+  COURSE_SERVICE_URL: http://course-service:8082
+  ENROLLMENT_SERVICE_URL: http://enrollment-service:8083
+  ASSESSMENT_SERVICE_URL: http://assessment-service:8084
+  PAYMENT_SERVICE_URL: http://payment-service:8085
+  JAVA_OPTS: -XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Djava.awt.headless=true
+
+x-storage-env: &storage-env
+  S3_BUCKET: learnify-media
+  AWS_REGION: us-east-1
+  S3_ENDPOINT: http://rustfs:9000
+  S3_PUBLIC_ENDPOINT: http://${PUBLIC_HOST:-localhost}:9000
+  S3_PATH_STYLE: "true"
+  S3_ACCESS_KEY: learnify
+  S3_SECRET_KEY: learnify-secret
+  S3_AUTO_CREATE_BUCKET: "true"
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 30
+  start_period: 40s
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: learnify
+      POSTGRES_PASSWORD: learnify
+      POSTGRES_DB: learnify
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/local/postgres-init.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U learnify -d learnify"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: learnify
+      RABBITMQ_DEFAULT_PASS: learnify
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: learnify
+      RUSTFS_SECRET_KEY: learnify-secret
+      RUSTFS_VOLUMES: /data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - rustfs-data:/data
+
+  user-service:
+    <<: *java-service
+    build:
+      context: ./backend
+      args:
+        SERVICE: user-service
+    image: learnify/user-service:local
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/users_db
+      JWT_KEY_FILE: /var/lib/learnify/jwt-signing-key.pem
+      SEED_DEMO_DATA: "true"
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Learnify@2026}
+    volumes:
+      - jwt-keys:/var/lib/learnify
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health/readiness >/dev/null || exit 1"]
+
+  course-service:
+    <<: *java-service
+    build:
+      context: ./backend
+      args:
+        SERVICE: course-service
+    image: learnify/course-service:local
+    environment:
+      <<: [*common-env, *storage-env]
+      DB_URL: jdbc:postgresql://postgres:5432/courses_db
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/demo
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health/readiness >/dev/null || exit 1"]
+
+  enrollment-service:
+    <<: *java-service
+    build:
+      context: ./backend
+      args:
+        SERVICE: enrollment-service
+    image: learnify/enrollment-service:local
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/enrollments_db
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health/readiness >/dev/null || exit 1"]
+
+  assessment-service:
+    <<: *java-service
+    build:
+      context: ./backend
+      args:
+        SERVICE: assessment-service
+    image: learnify/assessment-service:local
+    environment:
+      <<: [*common-env, *storage-env]
+      DB_URL: jdbc:postgresql://postgres:5432/assessments_db
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health/readiness >/dev/null || exit 1"]
+
+  payment-service:
+    <<: *java-service
+    build:
+      context: ./backend
+      args:
+        SERVICE: payment-service
+    image: learnify/payment-service:local
+    environment:
+      <<: *common-env
+      DB_URL: jdbc:postgresql://postgres:5432/payments_db
+      PUBLIC_BASE_URL: http://${PUBLIC_HOST:-localhost}:8080
+      PAYMENTS_PROVIDER: ${PAYMENTS_PROVIDER:-simulated}
+      PAYMENTS_ALLOW_SIMULATED: "true"
+      PAYMENTS_RETURN_URL_PREFIXES: learnify://,exp://,http://localhost,http://127.0.0.1,http://${PUBLIC_HOST:-localhost}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8085/actuator/health/readiness >/dev/null || exit 1"]
+
+  gateway:
+    build:
+      context: ./backend
+      args:
+        SERVICE: gateway
+    image: learnify/gateway:local
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      USER_SERVICE_URL: http://user-service:8081
+      COURSE_SERVICE_URL: http://course-service:8082
+      ENROLLMENT_SERVICE_URL: http://enrollment-service:8083
+      ASSESSMENT_SERVICE_URL: http://assessment-service:8084
+      PAYMENT_SERVICE_URL: http://payment-service:8085
+      CORS_ALLOWED_ORIGINS: "*"
+      JAVA_OPTS: -XX:MaxRAMPercentage=70 -XX:+UseSerialGC
+    depends_on:
+      - user-service
+      - course-service
+      - enrollment-service
+      - assessment-service
+      - payment-service
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness >/dev/null || exit 1"]
+
+volumes:
+  postgres-data:
+  rustfs-data:
+  jwt-keys:
