@@ -1,27 +1,29 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { CourseCover, CourseMeta, LessonRow } from '@/components/course';
+import { hash, sceneFor, worldFor } from '@/components/art';
+import { Book, Chapter, LessonRow } from '@/components/course';
 import { Markdown } from '@/components/Markdown';
-import { Badge, Banner, Button, Card, ErrorState, Loading, Row, Screen, SectionHeader, Stars, Txt } from '@/components/ui';
+import { LessonRuler, LightStatusBar, Stage, stageHeader, StageTitle } from '@/components/stage';
+import { Badge, Button, Card, ErrorState, Loading, Row, Screen, SectionHeader, Stars, Txt } from '@/components/ui';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { api, ApiError } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { checkout } from '@/lib/checkout';
 import { useToast } from '@/lib/feedback';
-import { date, duration, isPaid, money, plural, rating } from '@/lib/format';
+import { date, duration, isPaid, money, plural, priceLabel, rating } from '@/lib/format';
+import { useContentWidth } from '@/lib/layout';
 import { keys, useCourse, useEnrollment, useMyReview, usePurchase, useReviews } from '@/lib/queries';
 import type { Enrollment } from '@/lib/types';
-import { spacing, useTheme } from '@/theme';
+import { spacing } from '@/theme';
 
 export default function CourseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const user = useUser();
   const { role } = useAuth();
-  const { colors } = useTheme();
+  const wide = useContentWidth() >= 820;
   const toast = useToast();
   const queryClient = useQueryClient();
   const course = useCourse(id);
@@ -70,149 +72,210 @@ export default function CourseDetailScreen() {
   const hasAccess = !paid || user.subscription.active || !!purchase.data?.purchased;
   const reviewList = reviews.data?.pages.flatMap((p) => p.reviews.content) ?? [];
   const reviewCount = reviews.data?.pages[0]?.reviewCount ?? c.reviewCount;
+  const average = reviews.data?.pages[0]?.averageRating ?? c.averageRating;
 
-  let footer: React.ReactNode;
+  const world = worldFor(c.id);
+  const lessons = c.modules.flatMap((m) => m.lessons);
+  const mine = enrollment.data?.enrollment;
+  const finished = new Set(enrollment.data?.completedLessonIds ?? []);
+
+  // The one next step, on the stage of a wide window or pinned below on a phone.
+  const main = { size: 'lg', variant: wide ? 'highlight' : 'primary', style: wide ? { paddingHorizontal: 30 } : undefined } as const;
+  let action: React.ReactNode = null;
+  let aside: React.ReactNode = null;
   if (owner) {
-    footer = (
-      <Row gap={spacing.md}>
-        <Button title="Preview" variant="outline" icon="eye-outline" onPress={() => router.push(`/learn/${id}`)} style={{ flex: 1 }} />
-        <Button title="Manage course" icon="construct-outline" onPress={() => router.push(`/teach/course/${id}`)} style={{ flex: 1 }} />
-      </Row>
-    );
+    action = <Button {...main} title="Manage course" icon="construct-outline" onPress={() => router.push(`/teach/course/${id}`)} />;
+    aside = <Button title="Preview" variant="onInk" size="lg" icon="eye-outline" onPress={() => router.push(`/learn/${id}`)} />;
   } else if (role !== 'student') {
-    footer = null;
+    action = null;
   } else if (enrollment.isLoading || (paid && purchase.isLoading)) {
-    footer = <Button title="Loading…" size="lg" loading />;
+    action = <Button {...main} title="Loading…" loading />;
   } else if (enrolled) {
-    footer = (
+    action = (
       <Button
-        title={enrollment.data!.enrollment.completedAt ? 'Revisit lessons' : `Continue learning · ${enrollment.data!.enrollment.combinedProgress}%`}
+        {...main}
+        title={mine!.completedAt ? 'Open the lessons again' : mine!.combinedProgress > 0 ? 'Continue' : 'Start the first lesson'}
         icon="play"
-        size="lg"
         onPress={() => router.push(`/learn/${id}`)}
       />
     );
   } else if (hasAccess) {
-    footer = (
+    action = (
       <Button
-        title={paid ? (purchase.data?.purchased ? 'Enroll — purchased' : `Enroll — included in ${user.subscription.tier ?? 'your plan'}`) : 'Enroll for free'}
+        {...main}
+        title={paid && !purchase.data?.purchased ? 'Enroll with your plan' : paid ? 'Enroll' : 'Enroll for free'}
         icon="add-circle-outline"
-        size="lg"
         loading={enroll.isPending}
         disabled={enrollment.isLoading}
         onPress={() => enroll.mutate()}
       />
     );
   } else {
-    footer = (
-      <View style={{ gap: spacing.sm }}>
-        <Button title={`Buy for ${money(c.price)}`} icon="cart-outline" size="lg" loading={buying} onPress={buy} />
-        <Button title="Or get every premium course with a plan" variant="ghost" size="sm" onPress={() => router.push('/plans')} />
-      </View>
-    );
+    action = <Button {...main} title={`Buy for ${money(c.price)}`} icon="cart-outline" loading={buying} onPress={buy} />;
+    aside = <Button title="Or every course with a plan" variant="onInk" size="lg" onPress={() => router.push('/plans')} />;
   }
+  const watch =
+    c.videoUrl && !showIntro ? <Button title="Watch the introduction" variant="onInk" size="lg" icon="play-circle-outline" onPress={() => setShowIntro(true)} /> : null;
+
+  const facts = [
+    enrolled || owner ? null : priceLabel(c),
+    plural(c.lessonCount, 'lesson'),
+    c.totalMinutes ? duration(c.totalMinutes) : null,
+    c.averageRating != null ? `${rating(c.averageRating)} stars from ${plural(reviewCount, 'review')}` : null,
+  ].filter((fact) => fact !== null);
+  const state = mine
+    ? mine.completedAt
+      ? `You finished it on ${date(mine.completedAt)}`
+      : `${Math.round(mine.combinedProgress)}% done, enrolled since ${date(mine.enrolledAt)}`
+    : null;
+
+  const stage = (
+    <Stage
+      world={world}
+      scene={sceneFor(c.title, ...c.categories.map((cat) => cat.name))}
+      seed={hash(c.id)}
+      height={400}
+      picture={
+        c.thumbnailUrl ? (
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+            <Book id={c.id} title={c.title} thumbnailUrl={c.thumbnailUrl} label={false} width={wide ? 250 : 156} />
+          </View>
+        ) : undefined
+      }
+      foot={
+        lessons.length ? (
+          <LessonRuler done={lessons.map((l) => finished.has(l.id))} label={enrolled ? undefined : `${plural(lessons.length, 'lesson')} in ${plural(c.modules.length, 'module')}`} />
+        ) : null
+      }
+    >
+      <StageTitle>{c.title}</StageTitle>
+      <View style={{ gap: 4 }}>
+        {c.teacherName ? (
+          <Txt variant="bodyStrong" color="#FFFFFF">
+            Taught by {c.teacherName}
+          </Txt>
+        ) : null}
+        <Txt color={world.pale}>{facts.join(' · ')}</Txt>
+        {state ? <Txt color={world.pale}>{state}</Txt> : null}
+      </View>
+      {!c.published ? <Badge label="Not published yet" tone="warning" /> : null}
+      {(wide && action) || aside || watch ? (
+        <Row gap={spacing.md} wrap style={{ marginTop: 4 }}>
+          {wide ? action : null}
+          {aside}
+          {watch}
+        </Row>
+      ) : null}
+    </Stage>
+  );
+
+  const about =
+    c.description || c.categories.length || c.tags.length ? (
+      <View style={{ gap: spacing.md }}>
+        <SectionHeader title="About this course" />
+        {c.description ? <Markdown text={c.description} /> : null}
+        <Row gap={6} wrap>
+          {c.categories.map((cat) => (
+            <Badge key={cat.id} label={cat.name} tone="primary" />
+          ))}
+          {c.tags.map((tag) => (
+            <Badge key={tag} label={tag} />
+          ))}
+        </Row>
+      </View>
+    ) : null;
+
+  const contents = (
+    <View style={{ gap: spacing.md }}>
+      <SectionHeader title="What's inside" />
+      {c.modules.length ? (
+        c.modules.map((m, n) => (
+          <Chapter key={m.id} number={n + 1} title={m.title} world={world}>
+            {m.lessons.map((l) => (
+              <LessonRow key={l.id} title={l.title} type={l.contentType} minutes={l.durationMinutes} done={finished.has(l.id)} locked={!enrolled && !owner} />
+            ))}
+            {!m.lessons.length ? (
+              <Txt variant="small" muted style={{ padding: spacing.md }}>
+                Lessons are on their way
+              </Txt>
+            ) : null}
+          </Chapter>
+        ))
+      ) : (
+        <Txt muted>The instructor is still preparing the lessons.</Txt>
+      )}
+    </View>
+  );
+
+  const opinions = (
+    <View style={{ gap: spacing.md }}>
+      <SectionHeader
+        title="Reviews"
+        action={enrolled && !owner ? (myReview.data ? 'Edit your review' : 'Write a review') : undefined}
+        onAction={() => router.push(`/review/${id}`)}
+      />
+      {reviewList.length ? (
+        <Card style={{ gap: spacing.lg }}>
+          <Row gap={spacing.md}>
+            <Txt variant="display">{rating(average)}</Txt>
+            <View style={{ gap: 2 }}>
+              <Stars value={average ?? 0} size={18} />
+              <Txt variant="small" muted>
+                {plural(reviewCount, 'review')}
+              </Txt>
+            </View>
+          </Row>
+          {reviewList.map((r) => (
+            <View key={r.id} style={{ gap: 3 }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Txt variant="bodyStrong" style={{ flex: 1 }}>
+                  {r.userName ?? 'Student'}
+                </Txt>
+                <Stars value={r.rating} size={14} />
+              </Row>
+              {r.comment ? <Txt>{r.comment}</Txt> : null}
+              <Txt variant="small" muted>
+                {date(r.updatedAt)}
+              </Txt>
+            </View>
+          ))}
+        </Card>
+      ) : reviews.data ? (
+        <Txt muted>{enrolled && !owner ? 'No reviews yet. Yours would be the first.' : 'No reviews yet.'}</Txt>
+      ) : null}
+      {reviews.hasNextPage ? (
+        <Button title="More reviews" variant="outline" size="sm" loading={reviews.isFetchingNextPage} onPress={() => reviews.fetchNextPage()} />
+      ) : null}
+    </View>
+  );
 
   return (
     <>
-      <Stack.Screen options={{ title: c.title }} />
-      <Screen padded={false} footer={footer} onRefresh={() => course.refetch()} refreshing={course.isRefetching}>
-        {showIntro && c.videoUrl ? <VideoPlayer uri={c.videoUrl} /> : <CourseCover id={c.id} title={c.title} thumbnailUrl={c.thumbnailUrl} height={210} />}
-        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
-          <View style={{ gap: spacing.sm }}>
-            <Row gap={spacing.sm} wrap>
-              {paid ? <Badge label={money(c.price)} tone="premium" icon="diamond" /> : <Badge label="Free" tone="success" />}
-              {c.categories.map((cat) => (
-                <Badge key={cat.id} label={cat.name} />
-              ))}
-              {!c.published ? <Badge label="Unpublished" tone="warning" /> : null}
-            </Row>
-            <Txt variant="title">{c.title}</Txt>
-            {c.teacherName ? <Txt muted>by {c.teacherName}</Txt> : null}
-            <CourseMeta course={c} />
-            {c.videoUrl && !showIntro ? (
-              <Button title="Watch the introduction" variant="secondary" icon="play-circle-outline" onPress={() => setShowIntro(true)} />
-            ) : null}
-          </View>
-
-          {enrolled ? (
-            <Banner tone="success" icon="checkmark-circle" title="You're enrolled">
-              <Txt variant="small">
-                Progress {enrollment.data!.enrollment.combinedProgress}% · since {date(enrollment.data!.enrollment.enrolledAt)}
-              </Txt>
-            </Banner>
-          ) : null}
-
-          {c.description ? (
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader title="About this course" />
-              <Markdown text={c.description} />
+      <Stack.Screen options={stageHeader(world)} />
+      <LightStatusBar />
+      <Screen
+        stage={stage}
+        footer={wide ? undefined : action}
+        onRefresh={() => course.refetch()}
+        refreshing={course.isRefetching}
+        contentStyle={{ maxWidth: 1180, width: '100%', alignSelf: 'center', gap: spacing.xl, paddingHorizontal: wide ? spacing.xxl : spacing.lg, paddingVertical: wide ? spacing.xxl : spacing.xl }}
+      >
+        {showIntro && c.videoUrl ? <VideoPlayer uri={c.videoUrl} /> : null}
+        {wide ? (
+          <View style={{ flexDirection: 'row', gap: 44, alignItems: 'flex-start' }}>
+            <View style={{ flex: 1.5, minWidth: 0 }}>{contents}</View>
+            <View style={{ flex: 1, minWidth: 0, gap: spacing.xl }}>
+              {about}
+              {opinions}
             </View>
-          ) : null}
-
-          {c.tags.length ? (
-            <Row gap={6} wrap>
-              {c.tags.map((tag) => (
-                <Badge key={tag} label={`#${tag}`} tone="info" />
-              ))}
-            </Row>
-          ) : null}
-
-          <SectionHeader title="Course content" />
-          <Txt variant="small" muted style={{ marginTop: -spacing.sm }}>
-            {plural(c.modules.length, 'module')} · {plural(c.lessonCount, 'lesson')} · {duration(c.totalMinutes)}
-          </Txt>
-          {c.modules.length ? (
-            c.modules.map((m, index) => (
-              <Card key={m.id} padded={false}>
-                <View style={{ padding: spacing.lg, paddingBottom: spacing.sm }}>
-                  <Txt variant="caption" muted>
-                    Module {index + 1}
-                  </Txt>
-                  <Txt variant="h3">{m.title}</Txt>
-                </View>
-                <View style={{ paddingHorizontal: spacing.sm, paddingBottom: spacing.sm }}>
-                  {m.lessons.map((l) => (
-                    <LessonRow key={l.id} title={l.title} type={l.contentType} minutes={l.durationMinutes} locked={!enrolled && !owner} />
-                  ))}
-                  {!m.lessons.length ? (
-                    <Txt variant="small" muted style={{ padding: spacing.md }}>
-                      Lessons coming soon
-                    </Txt>
-                  ) : null}
-                </View>
-              </Card>
-            ))
-          ) : (
-            <Txt muted>The instructor is still preparing the lessons.</Txt>
-          )}
-
-          <SectionHeader
-            title="Reviews"
-            action={enrolled && !owner ? (myReview.data ? 'Edit your review' : 'Write a review') : undefined}
-            onAction={() => router.push(`/review/${id}`)}
-          />
-          <Row gap={spacing.sm}>
-            <Ionicons name="star" size={22} color={colors.premium} />
-            <Txt variant="title">{rating(reviews.data?.pages[0]?.averageRating ?? c.averageRating)}</Txt>
-            <Txt muted>· {plural(reviewCount, 'review')}</Txt>
-          </Row>
-          {reviewList.map((r) => (
-            <Card key={r.id}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Txt variant="bodyStrong">{r.userName ?? 'Student'}</Txt>
-                <Stars value={r.rating} size={14} />
-              </Row>
-              {r.comment ? <Txt style={{ marginTop: spacing.xs }}>{r.comment}</Txt> : null}
-              <Txt variant="small" muted style={{ marginTop: spacing.xs }}>
-                {date(r.updatedAt)}
-              </Txt>
-            </Card>
-          ))}
-          {reviews.data && !reviewList.length ? <Txt muted>No reviews yet.</Txt> : null}
-          {reviews.hasNextPage ? (
-            <Button title="More reviews" variant="outline" size="sm" loading={reviews.isFetchingNextPage} onPress={() => reviews.fetchNextPage()} />
-          ) : null}
-        </View>
+          </View>
+        ) : (
+          <>
+            {about}
+            {contents}
+            {opinions}
+          </>
+        )}
       </Screen>
     </>
   );

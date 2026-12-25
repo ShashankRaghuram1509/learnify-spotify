@@ -8,10 +8,9 @@ import { api } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { confirm, useToast } from '@/lib/feedback';
 import { openUrl } from '@/lib/files';
-import { dateTime } from '@/lib/format';
 import { useLiveSessions, useRefreshOnFocus } from '@/lib/queries';
 import type { LiveSession, LiveSessionStatus } from '@/lib/types';
-import { spacing } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 const STATUS: Record<LiveSessionStatus, { label: string; tone: Tone }> = {
   requested: { label: 'Waiting for the instructor', tone: 'warning' },
@@ -19,6 +18,31 @@ const STATUS: Record<LiveSessionStatus, { label: string; tone: Tone }> = {
   completed: { label: 'Over', tone: 'neutral' },
   cancelled: { label: 'Cancelled', tone: 'danger' },
 };
+
+/** The day as a leaf of a calendar. */
+function Leaf({ at, faded }: { at: string; faded: boolean }) {
+  const { colors } = useTheme();
+  const d = new Date(at);
+  return (
+    <View
+      accessible
+      accessibilityLabel={d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+      style={{ width: 58, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.surfaceMuted, alignItems: 'center', opacity: faded ? 0.7 : 1 }}
+    >
+      <View style={{ alignSelf: 'stretch', alignItems: 'center', backgroundColor: faded ? colors.textMuted : colors.primary, paddingVertical: 2 }}>
+        <Txt variant="caption" color={faded ? colors.surface : colors.onPrimary}>
+          {d.toLocaleDateString('en-IN', { month: 'short' })}
+        </Txt>
+      </View>
+      <Txt variant="title" style={{ marginTop: 3 }}>
+        {d.getDate()}
+      </Txt>
+      <Txt variant="caption" muted style={{ marginBottom: 5 }}>
+        {d.toLocaleDateString('en-IN', { weekday: 'short' })}
+      </Txt>
+    </View>
+  );
+}
 
 export default function SessionsScreen() {
   const { role } = useAuth();
@@ -88,20 +112,23 @@ function SessionCard({ session: s }: { session: LiveSession }) {
   };
 
   return (
-    <Card style={{ gap: spacing.sm }}>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1, gap: 2 }}>
+    <Card style={{ gap: spacing.md }}>
+      <Row gap={spacing.lg} style={{ alignItems: 'flex-start' }}>
+        <Leaf at={s.startsAt} faded={!open} />
+        <View style={{ flex: 1, gap: 3 }}>
           <Txt variant="h3">{s.topic}</Txt>
+          <Txt>
+            {new Date(s.startsAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, {s.durationMinutes} minutes
+          </Txt>
           <Txt variant="small" muted>
             with {other}
-            {s.courseTitle ? ` · ${s.courseTitle}` : ''}
+            {s.courseTitle ? `, ${s.courseTitle}` : ''}
           </Txt>
+          <View style={{ marginTop: 4 }}>
+            <Badge label={s.status === 'requested' && teacher ? 'New request' : STATUS[s.status].label} tone={STATUS[s.status].tone} />
+          </View>
         </View>
-        <Badge label={s.status === 'requested' && teacher ? 'New request' : STATUS[s.status].label} tone={STATUS[s.status].tone} />
       </Row>
-      <Txt>
-        {dateTime(s.startsAt)} · {s.durationMinutes} min
-      </Txt>
       {s.cancelReason ? <Txt variant="small" muted>Reason: {s.cancelReason}</Txt> : null}
       {open ? (
         <Row gap={spacing.sm} wrap>

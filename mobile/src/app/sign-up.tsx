@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { type TextInputInstance } from 'react-native';
 
-import { Banner, Button, Field, Screen, Txt } from '@/components/ui';
+import { Banner, Button, column, Field, Screen, Txt } from '@/components/ui';
 import { ApiError, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
@@ -38,7 +38,7 @@ export default function SignUpScreen() {
   };
 
   return (
-    <Screen contentStyle={{ maxWidth: 480, width: '100%', alignSelf: 'center' }}>
+    <Screen contentStyle={column(480)}>
       <Txt muted>Join as a student. Instructor accounts are created by an administrator.</Txt>
       {error ? <Banner tone="danger" icon="alert-circle" title={error} /> : null}
       <Field

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Avatar, Button, Field, Row, Screen } from '@/components/ui';
+import { Avatar, Button, column, Field, Row, Screen } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { useToast } from '@/lib/feedback';
@@ -82,7 +82,7 @@ export default function EditProfileScreen() {
 
   return (
     <Screen
-      contentStyle={{ maxWidth: 560, width: '100%', alignSelf: 'center' }}
+      contentStyle={column(560)}
       footer={<Button title="Save" onPress={save} loading={busy} size="lg" />}
     >
       <Row gap={spacing.lg}>

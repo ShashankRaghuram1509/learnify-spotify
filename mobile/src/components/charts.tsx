@@ -122,7 +122,7 @@ export function BarList({ items, max }: { items: BarItem[]; max?: number }) {
       {items.map((item) => (
         <View key={item.key} style={{ gap: 4 }}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Txt numberOfLines={1} style={{ flex: 1 }}>
+            <Txt numberOfLines={2} style={{ flex: 1 }}>
               {item.label}
             </Txt>
             <Txt variant="bodyStrong">{item.text ?? String(item.value)}</Txt>

@@ -1,18 +1,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import type { ColorValue } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HighlightStroke } from '@/components/brand';
 import { useAuth } from '@/lib/auth';
 import type { Role } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { fonts, useTheme, WIDE } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 function icon(active: IconName, inactive: IconName) {
-  return function TabIcon({ focused, color, size }: { focused: boolean; color: ColorValue; size: number }) {
-    return <Ionicons name={focused ? active : inactive} size={size - 2} color={typeof color === 'string' ? color : undefined} />;
+  return function TabIcon({ focused }: { focused: boolean }) {
+    const { colors } = useTheme();
+    return (
+      <View style={{ width: 52, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+        {focused ? <HighlightStroke /> : null}
+        <Ionicons name={focused ? active : inactive} size={22} color={focused ? colors.onHighlight : colors.onNavMuted} />
+      </View>
+    );
   };
 }
 
@@ -21,17 +28,28 @@ export default function TabsLayout() {
   const { role } = useAuth();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const onlyFor = (...roles: Role[]) => (roles.includes(role) ? undefined : null);
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: 58 + insets.bottom },
-        tabBarLabelStyle: { fontWeight: '600', fontSize: 11, lineHeight: 15 },
-        headerStyle: { backgroundColor: colors.surface },
+        tabBarActiveTintColor: colors.onNav,
+        tabBarInactiveTintColor: colors.onNavMuted,
+        // On a wide window the sidebar takes over.
+        tabBarStyle: {
+          display: width >= WIDE ? 'none' : 'flex',
+          backgroundColor: colors.nav,
+          borderTopWidth: 0,
+          elevation: 0,
+          height: 66 + insets.bottom,
+          paddingTop: 6,
+        },
+        tabBarIconStyle: { width: 52, height: 30 },
+        tabBarLabelStyle: { fontFamily: fonts.strong, fontSize: 11.5, lineHeight: 16 },
+        headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
-        headerTitleStyle: { fontWeight: '700' },
+        headerTitleStyle: { fontFamily: fonts.display, fontSize: 32, letterSpacing: -0.8 },
+        headerTitleAlign: 'left',
         headerShadowVisible: false,
         sceneStyle: { backgroundColor: colors.background },
       }}

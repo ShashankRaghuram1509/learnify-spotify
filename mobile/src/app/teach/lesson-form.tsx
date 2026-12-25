@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, ErrorState, Field, Loading, ProgressBar, Row, Screen, Segmented, Txt } from '@/components/ui';
+import { Button, Card, column, ErrorState, Field, FileName, Loading, ProgressBar, Row, Screen, Segmented, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { confirm, useToast } from '@/lib/feedback';
 import { pickAndUpload } from '@/lib/files';
@@ -128,7 +128,7 @@ function LessonForm({ courseId, moduleId, lesson }: { courseId: string; moduleId
 
   return (
     <Screen
-      contentStyle={{ maxWidth: 680, width: '100%', alignSelf: 'center' }}
+      contentStyle={column(680)}
       footer={<Button title={lessonId ? 'Save lesson' : 'Add lesson'} size="lg" loading={busy} disabled={uploading !== null} onPress={save} />}
     >
       <Field label="Title" value={title} onChangeText={setTitle} error={errors.title} maxLength={200} placeholder="e.g. Your first DataFrame" />
@@ -152,7 +152,7 @@ function LessonForm({ courseId, moduleId, lesson }: { courseId: string; moduleId
           {type !== 'link' ? (
             <>
               <Txt variant="smallStrong">{type === 'video' ? 'Video file' : 'PDF file'}</Txt>
-              {fileName ? <Txt numberOfLines={1}>📎 {fileName}</Txt> : null}
+              {fileName ? <FileName name={fileName} /> : null}
               <Row>
                 <Button
                   title={fileName ? 'Replace file' : 'Upload file'}

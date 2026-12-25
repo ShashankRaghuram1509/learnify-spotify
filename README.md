@@ -75,6 +75,13 @@ page use the address in `PUBLIC_HOST`: set it in `.env.local` to your computer's
 **Emulators**: `npm run android` with an Android Studio emulator running, or `npm run ios` on a Mac. Set `PUBLIC_HOST`
 as above so uploads and downloads work.
 
+**The look** is a shelf of illustrated textbooks. Every course gets a printed cover: the drawing comes from words in its
+title and the colours from its id, and those colours fill its pages. A subject without a drawing gets a pattern of
+blocks; to add a drawing, add a scene and its words to `mobile/src/components/art.tsx`. Around the covers each colour has
+one job: blue ink is what you can press, yellow highlighter is where you are and the main button on a cover, the red pen
+is a teacher's marks and missed deadlines, and green is done or paid. The colours, fonts and sizes for light and dark
+are in `mobile/src/theme.ts`, and the shared pieces are in `mobile/src/components/`.
+
 If you run the services with Maven instead of Docker, user-service takes port 8081, which is also Expo's default:
 start Expo with `npx expo start --port 19000`.
 

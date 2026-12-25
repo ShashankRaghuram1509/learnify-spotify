@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ErrorState, Field, Loading, Screen, Stars, Txt } from '@/components/ui';
+import { Button, column, ErrorState, Field, Loading, Screen, Stars, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { confirm, useToast } from '@/lib/feedback';
 import { goBack } from '@/lib/navigation';
@@ -65,7 +65,7 @@ function ReviewForm({ courseId: id, courseTitle, review }: { courseId: string; c
 
   return (
     <Screen
-      contentStyle={{ maxWidth: 520, width: '100%', alignSelf: 'center' }}
+      contentStyle={column(520)}
       footer={<Button title={review ? 'Update review' : 'Post review'} onPress={save} loading={busy} size="lg" />}
     >
       <Txt variant="h2">{courseTitle}</Txt>

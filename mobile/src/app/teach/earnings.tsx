@@ -13,7 +13,7 @@ export default function EarningsScreen() {
     <Screen contentStyle={column(820)} refreshing={revenue.isRefetching} onRefresh={() => revenue.refetch()}>
       <Row gap={spacing.md} wrap>
         <StatTile label="Course sales" value={money(r.total, r.currency)} icon="cash-outline" />
-        <StatTile label="Last 30 days" value={money(r.last30Days, r.currency)} icon="trending-up-outline" tone="info" />
+        <StatTile label="Last 30 days" value={money(r.last30Days, r.currency)} icon="trending-up-outline" />
       </Row>
       <SectionHeader title="By course" />
       {r.courses.length ? (

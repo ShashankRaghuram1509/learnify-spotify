@@ -44,7 +44,7 @@ export function JobCard({ job, onPress, admin }: { job: Job; onPress: () => void
       <Row gap={spacing.md} style={{ alignItems: 'flex-start' }}>
         <Avatar name={job.companyName} uri={job.companyLogoUrl} size={44} />
         <View style={{ flex: 1, gap: 4 }}>
-          <Txt variant="bodyStrong">{job.title}</Txt>
+          <Txt variant="h3">{job.title}</Txt>
           <Txt variant="small" muted>
             {[job.companyName, job.location].filter(Boolean).join(' · ')}
           </Txt>
@@ -53,7 +53,7 @@ export function JobCard({ job, onPress, admin }: { job: Job; onPress: () => void
             <Badge label={levelLabels[job.experienceLevel]} />
             {!job.open ? <Badge label="Closed" tone="warning" /> : null}
             {job.myStatus ? <Badge label={applicationStatus[job.myStatus].label} tone={applicationStatus[job.myStatus].tone} /> : null}
-            {admin && job.applications ? <Badge label={`${job.applications} applied`} tone="info" /> : null}
+            {admin && job.applications ? <Badge label={`${job.applications} applied`} tone="primary" /> : null}
           </Row>
           <Txt variant="small" muted>
             {[salary(job.salaryMin, job.salaryMax), job.applyBy ? `apply by ${date(job.applyBy)}` : null].filter(Boolean).join(' · ')}
@@ -71,7 +71,7 @@ export function ApplicationRow({ application: a, showStudent }: { application: J
       <Row gap={spacing.md} style={{ alignItems: 'flex-start' }}>
         <Avatar name={showStudent ? a.studentName : a.companyName} uri={showStudent ? null : a.companyLogoUrl} size={44} />
         <View style={{ flex: 1, gap: 4 }}>
-          <Txt variant="bodyStrong">{showStudent ? (a.studentName ?? 'Former user') : a.jobTitle}</Txt>
+          <Txt variant="h3">{showStudent ? (a.studentName ?? 'Former user') : a.jobTitle}</Txt>
           <Txt variant="small" muted>
             {showStudent ? `${a.jobTitle} · ${a.companyName}` : a.companyName}
           </Txt>

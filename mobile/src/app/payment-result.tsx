@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { Banner, Button, Card, EmptyState, ErrorState, Loading, Row, Screen, Txt } from '@/components/ui';
+import { Banner, Button, Card, column, EmptyState, ErrorState, Loading, Row, Screen, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { markPaymentResultShown } from '@/lib/checkout';
@@ -78,7 +78,7 @@ export default function PaymentResultScreen() {
     refunded: { icon: 'arrow-undo-circle-outline' as const, title: 'Payment refunded', message: 'The money goes back to the account you paid from.' },
   }[p.status];
   return (
-    <Screen contentStyle={{ maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+    <Screen contentStyle={column(560)}>
       <EmptyState icon={view.icon} title={view.title} message={view.message} />
       {p.duplicate ? (
         <Banner tone="warning" icon="copy-outline" title="You had already paid for this" message="An administrator will refund this second payment." />

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { LessonRow } from '@/components/course';
-import { Button, Card, EmptyState, ErrorState, IconButton, ListRow, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
+import { Button, Card, column, EmptyState, ErrorState, IconButton, ListRow, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { confirm, useToast } from '@/lib/feedback';
 import { duration, plural } from '@/lib/format';
@@ -51,7 +51,7 @@ export default function CurriculumScreen() {
   const minutes = data.modules.reduce((n, m) => n + m.lessons.reduce((x, l) => x + (l.durationMinutes ?? 0), 0), 0);
 
   return (
-    <Screen refreshing={content.isRefetching} onRefresh={() => content.refetch()} contentStyle={{ maxWidth: 820, width: '100%', alignSelf: 'center' }}>
+    <Screen refreshing={content.isRefetching} onRefresh={() => content.refetch()} contentStyle={column(820)}>
       <View>
         <Txt variant="h2">{data.title}</Txt>
         <Txt variant="small" muted>
@@ -88,18 +88,17 @@ export default function CurriculumScreen() {
         <Button title="Add module" icon="add" variant="secondary" onPress={addModule} disabled={!newModule.trim()} loading={busy} />
       </Card>
 
-      <SectionHeader title="Resources" action="Add" onAction={() => router.push({ pathname: '/teach/resource-form', params: { courseId: id } })} />
+      <SectionHeader title="Files and links" action="Add" onAction={() => router.push({ pathname: '/teach/resource-form', params: { courseId: id } })} />
       {data.resources.length ? (
         <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
           {data.resources.map((r) => (
             <ListRow
               key={r.id}
               icon={r.resourceType === 'link' ? 'link-outline' : 'document-attach-outline'}
-              tone="info"
               title={r.title}
               subtitle={r.description ?? r.resourceType}
               chevron={false}
-              right={
+              action={
                 <IconButton
                   icon="trash-outline"
                   label={`Delete ${r.title}`}
@@ -114,7 +113,7 @@ export default function CurriculumScreen() {
           ))}
         </Card>
       ) : (
-        <Txt muted>Slides, notebooks, reading lists — anything students can download or open.</Txt>
+        <Txt muted>Slides, notebooks and reading lists: anything students can download or open.</Txt>
       )}
     </Screen>
   );
@@ -145,11 +144,11 @@ function ModuleTitleInput({
         typography.body,
         {
           color: colors.text,
-          borderWidth: 1,
+          borderWidth: 1.5,
           borderColor: colors.border,
           borderRadius: radius.md,
-          paddingHorizontal: spacing.md,
-          height: 44,
+          paddingHorizontal: 14,
+          height: 50,
           backgroundColor: colors.surface,
         },
       ]}
@@ -182,19 +181,20 @@ function ModuleCard({
     <Card padded={false}>
       <View style={{ padding: spacing.md, gap: spacing.sm }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Txt variant="caption" muted>
-            Module {index + 1}
-          </Txt>
+          {editing ? (
+            <View style={{ flex: 1 }}>
+              <ModuleTitleInput value={title} onChange={setTitle} onSubmit={save} placeholder={`Title of module ${index + 1}`} />
+            </View>
+          ) : (
+            <Txt variant="h3" style={{ flex: 1 }}>
+              {module.title}
+            </Txt>
+          )}
           <Row gap={0}>
             <IconButton icon={editing ? 'checkmark' : 'pencil-outline'} label="Rename module" onPress={editing ? save : () => setEditing(true)} />
             <IconButton icon="trash-outline" label="Delete module" onPress={onDelete} />
           </Row>
         </Row>
-        {editing ? (
-          <ModuleTitleInput value={title} onChange={setTitle} onSubmit={save} />
-        ) : (
-          <Txt variant="h3">{module.title}</Txt>
-        )}
       </View>
       <View style={{ paddingHorizontal: 4 }}>
         {module.lessons.map((lesson) => (

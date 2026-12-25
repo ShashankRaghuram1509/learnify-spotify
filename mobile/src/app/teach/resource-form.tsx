@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Field, ProgressBar, Row, Screen, Segmented, Txt } from '@/components/ui';
+import { Button, Card, column, Field, FieldError, FileName, ProgressBar, Row, Screen, Segmented, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useToast } from '@/lib/feedback';
 import { pickAndUpload } from '@/lib/files';
@@ -73,7 +73,7 @@ export default function ResourceFormScreen() {
   };
 
   return (
-    <Screen contentStyle={{ maxWidth: 600, width: '100%', alignSelf: 'center' }} footer={<Button title="Add resource" size="lg" loading={busy} disabled={uploading !== null} onPress={save} />}>
+    <Screen contentStyle={column(600)} footer={<Button title="Add resource" size="lg" loading={busy} disabled={uploading !== null} onPress={save} />}>
       <Segmented
         value={kind}
         onChange={setKind}
@@ -84,12 +84,12 @@ export default function ResourceFormScreen() {
       />
       {kind === 'file' ? (
         <Card style={{ gap: spacing.sm }}>
-          {file ? <Txt numberOfLines={1}>📎 {file.name}</Txt> : <Txt muted>Slides, notebooks, datasets, PDFs…</Txt>}
+          {file ? <FileName name={file.name} /> : <Txt muted>Slides, notebooks, data or PDFs</Txt>}
           <Row>
             <Button title={file ? 'Replace file' : 'Upload file'} icon="cloud-upload-outline" variant="outline" size="sm" loading={uploading !== null} onPress={upload} />
           </Row>
           {uploading ? <ProgressBar value={uploading} /> : null}
-          {errors.file ? <Txt variant="small" color="#D93636">{errors.file}</Txt> : null}
+          {errors.file ? <FieldError text={errors.file} /> : null}
         </Card>
       ) : (
         <Field label="Link" value={url} onChangeText={setUrl} placeholder="https://…" autoCapitalize="none" keyboardType="url" error={errors.url} />

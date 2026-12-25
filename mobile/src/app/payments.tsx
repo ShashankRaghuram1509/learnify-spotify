@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { paymentStatus } from '@/components/payment';
 
-import { Badge, Card, EmptyState, ErrorState, ListRow, Loading, Screen, Txt } from '@/components/ui';
+import { Badge, Card, column, EmptyState, ErrorState, ListRow, Loading, Screen, Txt } from '@/components/ui';
 import { dateTime, money } from '@/lib/format';
 import { useMyPayments } from '@/lib/queries';
 import { spacing } from '@/theme';
@@ -14,7 +14,7 @@ export default function PaymentsScreen() {
   if (!payments.data) return <ErrorState error={payments.error} onRetry={() => payments.refetch()} />;
   const list = payments.data ?? [];
   return (
-    <Screen refreshing={payments.isRefetching} onRefresh={() => payments.refetch()} contentStyle={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}>
+    <Screen refreshing={payments.isRefetching} onRefresh={() => payments.refetch()} contentStyle={column(720)}>
       {list.length ? (
         <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
           {list.map((p) => (

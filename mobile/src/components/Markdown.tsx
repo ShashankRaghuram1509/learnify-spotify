@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { Linking, Platform, Text, View } from 'react-native';
 
-import { radius, spacing, typography, useTheme } from '@/theme';
+import { fonts, radius, spacing, typography, useTheme } from '@/theme';
 
 /**
  * Renders the small Markdown subset used in lessons and assignment briefs: headings, paragraphs,
@@ -17,7 +17,7 @@ export function Markdown({ text }: { text: string | null | undefined }) {
   let i = 0;
   let key = 0;
 
-  const inline = (value: string): ReactNode[] => {
+  const inline = (value: string, bold: string = fonts.bold): ReactNode[] => {
     const parts: ReactNode[] = [];
     const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*[^*\s][^*]*\*|(?<![\p{L}\p{N}_])_[^_\s][^_]*_(?![\p{L}\p{N}_]))/gu;
     let last = 0;
@@ -27,7 +27,7 @@ export function Markdown({ text }: { text: string | null | undefined }) {
       if (match.index > last) parts.push(value.slice(last, match.index));
       const token = match[0];
       if (token.startsWith('**')) {
-        parts.push(<Text key={n++} style={{ fontWeight: '700' }}>{token.slice(2, -2)}</Text>);
+        parts.push(<Text key={n++} style={{ fontFamily: bold }}>{token.slice(2, -2)}</Text>);
       } else if (token.startsWith('`')) {
         parts.push(
           <Text key={n++} style={{ fontFamily: mono, backgroundColor: colors.surfaceMuted, fontSize: 14 }}>
@@ -48,7 +48,7 @@ export function Markdown({ text }: { text: string | null | undefined }) {
           </Text>,
         );
       } else {
-        parts.push(<Text key={n++} style={{ fontStyle: 'italic' }}>{token.slice(1, -1)}</Text>);
+        parts.push(<Text key={n++} style={{ fontFamily: fonts.italic }}>{token.slice(1, -1)}</Text>);
       }
       last = match.index + token.length;
     }
@@ -82,7 +82,7 @@ export function Markdown({ text }: { text: string | null | undefined }) {
       const style = level === 1 ? typography.title : level === 2 ? typography.h2 : typography.h3;
       blocks.push(
         <Text key={key++} style={[style, { color: colors.text, marginTop: blocks.length ? spacing.sm : 0 }]}>
-          {inline(heading[2])}
+          {inline(heading[2], fonts.display)}
         </Text>,
       );
       i++;

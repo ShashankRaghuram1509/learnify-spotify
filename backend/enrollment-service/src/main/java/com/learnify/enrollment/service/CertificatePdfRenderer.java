@@ -28,8 +28,8 @@ public class CertificatePdfRenderer {
     /** Dates on certificates are Indian dates. */
     static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
 
-    private static final Color NAVY = new Color(0x1E, 0x29, 0x4B);
-    private static final Color BLUE = new Color(0x25, 0x63, 0xEB);
+    private static final Color NAVY = new Color(0x12, 0x18, 0x3A);
+    private static final Color BLUE = new Color(0x1B, 0x3F, 0xD6);
     private static final Color GOLD = new Color(0xC9, 0x9A, 0x2E);
     private static final Color GREY = new Color(0x55, 0x5F, 0x73);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)

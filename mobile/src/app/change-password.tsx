@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Button, Field, Screen, Txt } from '@/components/ui';
+import { Button, column, Field, Screen, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { useToast } from '@/lib/feedback';
@@ -40,7 +40,7 @@ export default function ChangePasswordScreen() {
   };
 
   return (
-    <Screen contentStyle={{ maxWidth: 480, width: '100%', alignSelf: 'center' }} footer={<Button title="Change password" onPress={save} loading={busy} size="lg" />}>
+    <Screen contentStyle={column(480)} footer={<Button title="Change password" onPress={save} loading={busy} size="lg" />}>
       <Txt muted>Changing your password signs you out on your other devices.</Txt>
       <Field label="Current password" value={current} onChangeText={setCurrent} secureTextEntry autoComplete="current-password" error={errors.currentPassword} />
       <Field label="New password" value={next} onChangeText={setNext} secureTextEntry autoComplete="new-password" error={errors.newPassword} hint="At least 8 characters" />

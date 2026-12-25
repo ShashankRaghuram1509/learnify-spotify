@@ -15,7 +15,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#168A40",
+        "backgroundColor": "#1B3FD6",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -28,7 +28,7 @@
       "output": "single",
       "bundler": "metro",
       "name": "Learnify",
-      "themeColor": "#1B9D4A"
+      "themeColor": "#1B3FD6"
     },
     "plugins": [
       ["expo-router", { "sitemap": false }],
@@ -48,7 +48,7 @@
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",
-          "color": "#168A40"
+          "color": "#1B3FD6"
         }
       ],
       "@react-native-community/datetimepicker",
@@ -57,10 +57,10 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#EDF0F8",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#1A1A1A"
+            "backgroundColor": "#0D1230"
           }
         }
       ]

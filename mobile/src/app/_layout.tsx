@@ -1,19 +1,29 @@
+import { AlbertSans_400Regular } from '@expo-google-fonts/albert-sans/400Regular';
+import { AlbertSans_400Regular_Italic } from '@expo-google-fonts/albert-sans/400Regular_Italic';
+import { AlbertSans_500Medium } from '@expo-google-fonts/albert-sans/500Medium';
+import { AlbertSans_600SemiBold } from '@expo-google-fonts/albert-sans/600SemiBold';
+import { AlbertSans_700Bold } from '@expo-google-fonts/albert-sans/700Bold';
+import { AnekLatin_700Bold } from '@expo-google-fonts/anek-latin/700Bold';
+import { AnekLatin_800ExtraBold } from '@expo-google-fonts/anek-latin/800ExtraBold';
+import { Kalam_700Bold } from '@expo-google-fonts/kalam/700Bold';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { loadAsync, useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo } from 'react';
-import { AppState, Platform, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { AppState, Platform, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ApiError } from '@/lib/api';
+import { Sidebar } from '@/components/Sidebar';
 import { Button, EmptyState } from '@/components/ui';
+import { ApiError } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { ToastProvider } from '@/lib/feedback';
+import { usePageStyle } from '@/lib/page';
 import { RealtimeProvider } from '@/lib/realtime';
-import { useTheme } from '@/theme';
+import { fonts, loadThemeChoice, useTheme, WIDE } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -54,9 +64,27 @@ export default function RootLayout() {
 function RootNavigator() {
   const { status, retry, signOut } = useAuth();
   const { colors, isDark } = useTheme();
-  // Load the icon font up front so icons never render blank; a failed load still lets the app start.
-  const [fontsLoaded, fontError] = useFonts(Ionicons.font);
-  const ready = status !== 'loading' && (fontsLoaded || !!fontError);
+  const { width } = useWindowDimensions();
+  const path = usePathname();
+  usePageStyle(colors, isDark);
+  // Load the fonts up front so text and icons never jump or render blank; a failed load still lets the app start.
+  const [fontsLoaded, fontError] = useFonts({
+    ...Ionicons.font,
+    AlbertSans_400Regular,
+    AlbertSans_400Regular_Italic,
+    AlbertSans_500Medium,
+    AlbertSans_600SemiBold,
+    AlbertSans_700Bold,
+    AnekLatin_700Bold,
+    AnekLatin_800ExtraBold,
+  });
+  const [themeLoaded, setThemeLoaded] = useState(false);
+  useEffect(() => {
+    loadThemeChoice().finally(() => setThemeLoaded(true));
+    // The handwriting is only used for marks, and it is a big file: nobody has to wait for it.
+    loadAsync({ Kalam_700Bold }).catch(() => undefined);
+  }, []);
+  const ready = status !== 'loading' && themeLoaded && (fontsLoaded || !!fontError);
 
   useEffect(() => {
     if (ready) {
@@ -72,7 +100,7 @@ function RootNavigator() {
         ...base.colors,
         primary: colors.primary,
         background: colors.background,
-        card: colors.surface,
+        card: colors.background,
         text: colors.text,
         border: colors.border,
       },
@@ -99,78 +127,87 @@ function RootNavigator() {
   }
   const signedIn = status === 'signedIn';
   const modal = { presentation: 'modal' as const };
+  // During a test there is nothing to go to.
+  const sidebar = signedIn && width >= WIDE && !path.startsWith('/test/');
   return (
     <ThemeProvider value={navigationTheme}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.surface },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontWeight: '700' },
-          headerShadowVisible: false,
-          headerBackButtonDisplayMode: 'minimal',
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
-          <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Sign in' }} />
-          <Stack.Screen name="sign-up" options={{ title: 'Create account' }} />
-          <Stack.Screen name="forgot-password" options={{ title: 'Reset password' }} />
-        </Stack.Protected>
-        <Stack.Screen name="contact" options={{ title: 'Contact us' }} />
-        <Stack.Protected guard={signedIn} redirectTo="sign-in">
-          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Learnify' }} />
-          <Stack.Screen name="course/[id]" options={{ title: 'Course' }} />
-          <Stack.Screen name="learn/[id]" options={{ title: 'Learn' }} />
-          <Stack.Screen name="assignment/[id]" options={{ title: 'Assignment' }} />
-          <Stack.Screen name="test/[id]" options={{ title: 'Test' }} />
-          <Stack.Screen name="certificates" options={{ title: 'Certificates' }} />
-          <Stack.Screen name="progress" options={{ title: 'My progress' }} />
-          <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
-          <Stack.Screen name="notification-settings" options={{ title: 'Notification settings' }} />
-          <Stack.Screen name="chat/index" options={{ title: 'Messages' }} />
-          <Stack.Screen name="chat/[id]" options={{ title: 'Conversation' }} />
-          <Stack.Screen name="chat/new" options={{ ...modal, title: 'New message' }} />
-          <Stack.Screen name="sessions/index" options={{ title: 'Live sessions' }} />
-          <Stack.Screen name="sessions/form" options={{ ...modal, title: 'Live session' }} />
-          <Stack.Screen name="assistant/index" options={{ title: 'AI assistant' }} />
-          <Stack.Screen name="assistant/[id]" options={{ title: 'AI assistant' }} />
-          <Stack.Screen name="placements/index" options={{ title: 'Placements' }} />
-          <Stack.Screen name="placements/job/[id]" options={{ title: 'Job' }} />
-          <Stack.Screen name="placements/apply/[id]" options={{ ...modal, title: 'Apply' }} />
-          <Stack.Screen name="placements/application/[id]" options={{ title: 'Application' }} />
-          <Stack.Screen name="placements/recommend/[id]" options={{ ...modal, title: 'Recommendation' }} />
-          <Stack.Screen name="plans" options={{ title: 'Plans' }} />
-          <Stack.Screen name="payments" options={{ title: 'Payment history' }} />
-          <Stack.Screen name="payment-result" options={{ title: 'Payment', headerBackVisible: false }} />
-          <Stack.Screen name="edit-profile" options={{ ...modal, title: 'Edit profile' }} />
-          <Stack.Screen name="change-password" options={{ ...modal, title: 'Change password' }} />
-          <Stack.Screen name="delete-account" options={{ ...modal, title: 'Delete account' }} />
-          <Stack.Screen name="review/[id]" options={{ ...modal, title: 'Rate this course' }} />
-          <Stack.Screen name="teach/course/[id]" options={{ title: 'Manage course' }} />
-          <Stack.Screen name="teach/course-form" options={{ ...modal, title: 'Course details' }} />
-          <Stack.Screen name="teach/curriculum/[id]" options={{ title: 'Curriculum' }} />
-          <Stack.Screen name="teach/lesson-form" options={{ ...modal, title: 'Lesson' }} />
-          <Stack.Screen name="teach/resource-form" options={{ ...modal, title: 'Resource' }} />
-          <Stack.Screen name="teach/students/[id]" options={{ title: 'Students' }} />
-          <Stack.Screen name="teach/assignment-form" options={{ ...modal, title: 'Assignment' }} />
-          <Stack.Screen name="teach/submissions/[id]" options={{ title: 'Submissions' }} />
-          <Stack.Screen name="teach/submission/[id]" options={{ title: 'Submission' }} />
-          <Stack.Screen name="teach/performance" options={{ title: 'Student performance' }} />
-          <Stack.Screen name="teach/earnings" options={{ title: 'Course sales' }} />
-          <Stack.Screen name="teach/feedback" options={{ title: 'Course feedback' }} />
-          <Stack.Screen name="teach/placements" options={{ title: 'My students’ applications' }} />
-          <Stack.Screen name="admin/payments" options={{ title: 'Payments' }} />
-          <Stack.Screen name="admin/analytics" options={{ title: 'Analytics' }} />
-          <Stack.Screen name="admin/reviews" options={{ title: 'Course reviews' }} />
-          <Stack.Screen name="admin/feedback-form" options={{ ...modal, title: 'Feedback for the instructor' }} />
-          <Stack.Screen name="admin/messages" options={{ title: 'Inbox' }} />
-          <Stack.Screen name="admin/placements" options={{ title: 'Placements' }} />
-          <Stack.Screen name="admin/company-form" options={{ ...modal, title: 'Company' }} />
-          <Stack.Screen name="admin/job-form" options={{ ...modal, title: 'Job opening' }} />
-          <Stack.Screen name="admin/new-instructor" options={{ ...modal, title: 'New instructor' }} />
-        </Stack.Protected>
-      </Stack>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
+        {sidebar ? <Sidebar /> : null}
+        <View style={{ flex: 1 }}>
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.background },
+              headerTintColor: colors.text,
+              headerTitleStyle: { fontFamily: fonts.heading, fontSize: 20 },
+              // On a wide window the title stands above the column of the page, which is centred.
+              headerTitleAlign: sidebar ? 'center' : 'left',
+              headerShadowVisible: false,
+              headerBackButtonDisplayMode: 'minimal',
+              contentStyle: { backgroundColor: colors.background },
+            }}
+          >
+            <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
+              <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Sign in' }} />
+              <Stack.Screen name="sign-up" options={{ title: 'Create account' }} />
+              <Stack.Screen name="forgot-password" options={{ title: 'Reset password' }} />
+            </Stack.Protected>
+            <Stack.Screen name="contact" options={{ title: 'Contact us' }} />
+            <Stack.Protected guard={signedIn} redirectTo="sign-in">
+              <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Learnify' }} />
+              <Stack.Screen name="course/[id]" options={{ title: 'Course' }} />
+              <Stack.Screen name="learn/[id]" options={{ title: 'Learn' }} />
+              <Stack.Screen name="assignment/[id]" options={{ title: 'Assignment' }} />
+              <Stack.Screen name="test/[id]" options={{ title: 'Test' }} />
+              <Stack.Screen name="certificates" options={{ title: 'Certificates' }} />
+              <Stack.Screen name="progress" options={{ title: 'My progress' }} />
+              <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+              <Stack.Screen name="notification-settings" options={{ title: 'Notification settings' }} />
+              <Stack.Screen name="chat/index" options={{ title: 'Messages' }} />
+              <Stack.Screen name="chat/[id]" options={{ title: 'Conversation' }} />
+              <Stack.Screen name="chat/new" options={{ ...modal, title: 'New message' }} />
+              <Stack.Screen name="sessions/index" options={{ title: 'Live sessions' }} />
+              <Stack.Screen name="sessions/form" options={{ ...modal, title: 'Live session' }} />
+              <Stack.Screen name="assistant/index" options={{ title: 'AI assistant' }} />
+              <Stack.Screen name="assistant/[id]" options={{ title: 'AI assistant' }} />
+              <Stack.Screen name="placements/index" options={{ title: 'Placements' }} />
+              <Stack.Screen name="placements/job/[id]" options={{ title: 'Job' }} />
+              <Stack.Screen name="placements/apply/[id]" options={{ ...modal, title: 'Apply' }} />
+              <Stack.Screen name="placements/application/[id]" options={{ title: 'Application' }} />
+              <Stack.Screen name="placements/recommend/[id]" options={{ ...modal, title: 'Recommendation' }} />
+              <Stack.Screen name="plans" options={{ title: 'Plans' }} />
+              <Stack.Screen name="payments" options={{ title: 'Payment history' }} />
+              <Stack.Screen name="payment-result" options={{ title: 'Payment', headerBackVisible: false }} />
+              <Stack.Screen name="edit-profile" options={{ ...modal, title: 'Edit profile' }} />
+              <Stack.Screen name="change-password" options={{ ...modal, title: 'Change password' }} />
+              <Stack.Screen name="delete-account" options={{ ...modal, title: 'Delete account' }} />
+              <Stack.Screen name="review/[id]" options={{ ...modal, title: 'Rate this course' }} />
+              <Stack.Screen name="teach/course/[id]" options={{ title: 'Manage course' }} />
+              <Stack.Screen name="teach/course-form" options={{ ...modal, title: 'Course details' }} />
+              <Stack.Screen name="teach/curriculum/[id]" options={{ title: 'Lessons' }} />
+              <Stack.Screen name="teach/lesson-form" options={{ ...modal, title: 'Lesson' }} />
+              <Stack.Screen name="teach/resource-form" options={{ ...modal, title: 'File or link' }} />
+              <Stack.Screen name="teach/students/[id]" options={{ title: 'Students' }} />
+              <Stack.Screen name="teach/assignment-form" options={{ ...modal, title: 'Assignment' }} />
+              <Stack.Screen name="teach/submissions/[id]" options={{ title: 'Answers' }} />
+              <Stack.Screen name="teach/submission/[id]" options={{ title: 'Answer' }} />
+              <Stack.Screen name="teach/performance" options={{ title: 'Performance' }} />
+              <Stack.Screen name="teach/earnings" options={{ title: 'Sales' }} />
+              <Stack.Screen name="teach/feedback" options={{ title: 'Course feedback' }} />
+              <Stack.Screen name="teach/placements" options={{ title: 'My students’ applications' }} />
+              <Stack.Screen name="admin/payments" options={{ title: 'Payments' }} />
+              <Stack.Screen name="admin/analytics" options={{ title: 'Analytics' }} />
+              <Stack.Screen name="admin/reviews" options={{ title: 'Course reviews' }} />
+              <Stack.Screen name="admin/feedback-form" options={{ ...modal, title: 'Feedback for the instructor' }} />
+              <Stack.Screen name="admin/messages" options={{ title: 'Inbox' }} />
+              <Stack.Screen name="admin/placements" options={{ title: 'Placements' }} />
+              <Stack.Screen name="admin/company-form" options={{ ...modal, title: 'Company' }} />
+              <Stack.Screen name="admin/job-form" options={{ ...modal, title: 'Job opening' }} />
+              <Stack.Screen name="admin/new-instructor" options={{ ...modal, title: 'New instructor' }} />
+            </Stack.Protected>
+          </Stack>
+        </View>
+      </View>
     </ThemeProvider>
   );
 }

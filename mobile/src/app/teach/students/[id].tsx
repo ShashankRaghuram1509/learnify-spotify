@@ -2,8 +2,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { Avatar, Badge, Card, Divider, EmptyState, ErrorState, Field, Loading, ProgressBar, Row, Screen, Segmented, Txt } from '@/components/ui';
-import { date, duration } from '@/lib/format';
+import { Avatar, Badge, Card, column, Divider, EmptyState, ErrorState, Field, Loading, ProgressBar, Row, Screen, Segmented, Txt } from '@/components/ui';
+import { date, duration, plural } from '@/lib/format';
 import { useCourse, useStudents } from '@/lib/queries';
 import type { StudentProgress } from '@/lib/types';
 import { spacing } from '@/theme';
@@ -33,11 +33,11 @@ export default function StudentsScreen() {
   const completed = all.filter((s) => s.completedAt).length;
 
   return (
-    <Screen refreshing={students.isRefetching} onRefresh={() => students.refetch()} contentStyle={{ maxWidth: 820, width: '100%', alignSelf: 'center' }}>
+    <Screen refreshing={students.isRefetching} onRefresh={() => students.refetch()} contentStyle={column(820)}>
       <View>
         <Txt variant="h2">{course.data?.title ?? 'Students'}</Txt>
         <Txt variant="small" muted>
-          {all.length} enrolled · {completed} completed
+          {plural(all.length, 'student')}, {completed} finished
         </Txt>
       </View>
       {all.length ? (
