@@ -15,6 +15,12 @@ mock_provider "aws" {
     }
   }
 
+  mock_data "aws_ec2_managed_prefix_list" {
+    defaults = {
+      id = "pl-9aa247f3"
+    }
+  }
+
   mock_resource "aws_mq_broker" {
     defaults = {
       instances = [{
@@ -132,8 +138,8 @@ run "services_are_wired_like_docker_compose" {
   }
 
   assert {
-    condition     = length(distinct([for name, env in local.environment : env["DB_URL"] if name != "gateway"])) == 5
-    error_message = "Each of the five database services needs its own schema."
+    condition     = length(distinct([for name, env in local.environment : env["DB_URL"] if name != "gateway"])) == 8
+    error_message = "Each of the eight database services needs its own schema."
   }
 
   assert {
@@ -177,9 +183,99 @@ run "services_are_wired_like_docker_compose" {
   }
 
   assert {
-    condition     = length(aws_iam_role_policy.task_storage) == 2 && contains(keys(aws_iam_role_policy.task_storage), "course-service") && contains(keys(aws_iam_role_policy.task_storage), "assessment-service")
-    error_message = "Only course-service and assessment-service may use the media bucket."
+    condition     = toset(keys(aws_iam_role_policy.task_storage)) == toset(["user-service", "course-service", "assessment-service", "placement-service"])
+    error_message = "Only the services that take uploads may use the media bucket."
   }
+
+  assert {
+    condition     = alltrue([for name in keys(aws_iam_role_policy.task_storage) : local.environment[name]["S3_BUCKET"] == aws_s3_bucket.media.bucket])
+    error_message = "Every service with access to the bucket needs its name."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, service in local.services :
+      service.port >= aws_vpc_security_group_ingress_rule.services_from_services.from_port && service.port <= aws_vpc_security_group_ingress_rule.services_from_services.to_port
+    ])
+    error_message = "The services' security group must let every service port through."
+  }
+
+  assert {
+    condition     = local.environment["gateway"]["COMMUNICATION_SERVICE_WS_URL"] == "ws://communication-service:8086" && local.environment["gateway"]["TRUSTED_PROXIES"] == "2"
+    error_message = "The gateway needs the WebSocket address of live chat, and must look past CloudFront and the load balancer for the client's address."
+  }
+
+  assert {
+    condition     = aws_vpc_security_group_ingress_rule.alb_http.prefix_list_id == "pl-9aa247f3" && aws_vpc_security_group_ingress_rule.alb_http.cidr_ipv4 == null
+    error_message = "The load balancer must admit CloudFront's addresses, and nothing else."
+  }
+}
+
+run "optional_features_are_off_by_default" {
+  assert {
+    condition     = local.environment["communication-service"]["EMAIL_PROVIDER"] == "none" && local.environment["communication-service"]["PUSH_ENABLED"] == "false" && local.environment["ai-service"]["AI_PROVIDER"] == "none"
+    error_message = "Email, push and the assistant must stay off until they are set up."
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.task_email) == 0 && length(aws_iam_role_policy.task_bedrock) == 0
+    error_message = "Services get no permission for features that are off."
+  }
+
+  assert {
+    condition     = length(local.secrets["payment-service"]) == 2 && length(local.secrets["placement-service"]) == 2 && length(local.secrets["ai-service"]) == 2
+    error_message = "Without keys of other companies, services only get the database and broker passwords."
+  }
+}
+
+run "optional_features_switched_on" {
+  variables {
+    email_from              = "Learnify <no-reply@example.com>"
+    ai_provider             = "bedrock"
+    razorpay_webhook_secret = "webhook-secret"
+    adzuna_app_id           = "app"
+    adzuna_api_key          = "key"
+  }
+
+  assert {
+    condition     = local.environment["communication-service"]["EMAIL_PROVIDER"] == "ses" && local.environment["communication-service"]["APP_WEB_URL"] == "https://d111111abcdef8.cloudfront.net"
+    error_message = "Emails should go out through SES and link to the app."
+  }
+
+  assert {
+    condition     = jsondecode(aws_iam_role_policy.task_email[0].policy).Statement[0].Condition.StringEquals["ses:FromAddress"] == "no-reply@example.com"
+    error_message = "communication-service may only send from the configured address."
+  }
+
+  assert {
+    condition     = length(aws_iam_role_policy.task_bedrock) == 1
+    error_message = "ai-service needs permission to call Claude on Bedrock."
+  }
+
+  assert {
+    condition     = contains(keys(local.secrets["payment-service"]), "RAZORPAY_WEBHOOK_SECRET") && contains(keys(local.secrets["placement-service"]), "ADZUNA_API_KEY") && !contains(keys(local.secrets["placement-service"]), "RAPIDAPI_KEY")
+    error_message = "Services should get exactly the keys that were set."
+  }
+}
+
+run "anthropic_needs_a_key" {
+  command = plan
+
+  variables {
+    ai_provider = "anthropic"
+  }
+
+  expect_failures = [var.anthropic_api_key]
+}
+
+run "sender_must_be_an_address" {
+  command = plan
+
+  variables {
+    email_from = "Learnify"
+  }
+
+  expect_failures = [var.email_from]
 }
 
 run "demo_environment" {

@@ -1,6 +1,6 @@
 # One PostgreSQL instance and one database ("learnify"). Each service owns a schema in it (users, courses,
-# enrollments, assessments, payments) and never reads another's: the same separation as the five databases
-# in docker-compose.yml, without a setup step on AWS. Connections use TLS (sslmode=require).
+# enrollments, assessments, payments, communications, placements, ai) and never reads another's: the same
+# separation as the eight databases in docker-compose.yml, without a setup step on AWS. Connections use TLS (sslmode=require).
 
 resource "random_password" "db" {
   length  = 32

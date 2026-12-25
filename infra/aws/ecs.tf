@@ -1,4 +1,4 @@
-# The six services on ECS Fargate. Service Connect gives every service the same name and port as in
+# The nine services on ECS Fargate. Service Connect gives every service the same name and port as in
 # docker-compose.yml (http://course-service:8082 ...), so the services need no AWS-specific code.
 
 resource "aws_ecs_cluster" "this" {
@@ -46,12 +46,15 @@ locals {
 
   extra_env = {
     gateway = {
-      CORS_ALLOWED_ORIGINS = join(",", local.web_origins)
+      COMMUNICATION_SERVICE_WS_URL = "ws://communication-service:8086"
+      CORS_ALLOWED_ORIGINS         = join(",", local.web_origins)
+      # CloudFront and the load balancer each add one address to X-Forwarded-For; rate limits use the one before.
+      TRUSTED_PROXIES = "2"
     }
-    user-service = {
+    user-service = merge(local.storage_env, {
       BOOTSTRAP_ADMIN_EMAIL = var.admin_email
       SEED_DEMO_DATA        = tostring(var.demo_data)
-    }
+    })
     course-service = merge(
       local.storage_env,
       var.demo_data ? { SPRING_FLYWAY_LOCATIONS = "classpath:db/migration,classpath:db/demo" } : {},
@@ -64,6 +67,25 @@ locals {
       PAYMENTS_ALLOW_SIMULATED     = tostring(var.payments_provider == "simulated")
       PAYMENTS_RETURN_URL_PREFIXES = join(",", concat(["learnify://"], local.web_origins))
       RAZORPAY_KEY_ID              = var.razorpay_key_id
+    }
+    communication-service = {
+      EMAIL_PROVIDER   = var.email_from != "" ? "ses" : "none"
+      EMAIL_FROM       = var.email_from
+      SES_REGION       = var.region
+      SUPPORT_EMAIL    = var.support_email
+      APP_WEB_URL      = local.public_url
+      PUSH_ENABLED     = tostring(var.push_enabled)
+      MEETING_BASE_URL = var.meeting_base_url
+    }
+    placement-service = merge(local.storage_env, {
+      ADZUNA_APP_ID = var.adzuna_app_id
+    })
+    ai-service = {
+      AI_PROVIDER       = var.ai_provider
+      AI_REGION         = var.region
+      AI_MODEL          = var.ai_model
+      AI_FALLBACK_MODEL = var.ai_fallback_model
+      AI_DAILY_LIMIT    = tostring(var.ai_daily_limit)
     }
   }
 
@@ -98,12 +120,24 @@ locals {
       },
       var.demo_data ? { SEED_DEMO_PASSWORD = "${aws_secretsmanager_secret.admin.arn}:demo_password::" } : {},
     )
-    course-service     = {}
-    enrollment-service = {}
-    assessment-service = {}
-    payment-service = var.razorpay_key_secret != "" ? {
-      RAZORPAY_KEY_SECRET = "${aws_secretsmanager_secret.app.arn}:RAZORPAY_KEY_SECRET::"
-    } : {}
+    course-service        = {}
+    enrollment-service    = {}
+    assessment-service    = {}
+    payment-service       = local.optional_secret_refs["payment-service"]
+    communication-service = {}
+    placement-service     = local.optional_secret_refs["placement-service"]
+    ai-service            = local.optional_secret_refs["ai-service"]
+  }
+
+  optional_secret_refs = {
+    for service, names in {
+      payment-service   = ["RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"]
+      placement-service = ["ADZUNA_API_KEY", "RAPIDAPI_KEY"]
+      ai-service        = ["ANTHROPIC_API_KEY"]
+      } : service => {
+      for name in names : name => "${aws_secretsmanager_secret.app.arn}:${name}::"
+      if nonsensitive(local.optional_secrets[name] != "")
+    }
   }
 
   secrets = {
