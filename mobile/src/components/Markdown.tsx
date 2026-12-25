@@ -12,13 +12,14 @@ export function Markdown({ text }: { text: string | null | undefined }) {
   if (!text) return null;
   const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
   const blocks: ReactNode[] = [];
-  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  // Text pasted from other programs can use other line breaks; without this a paragraph would never end.
+  const lines = text.replace(/\r\n?|[\u2028\u2029]/g, '\n').split('\n');
   let i = 0;
   let key = 0;
 
   const inline = (value: string): ReactNode[] => {
     const parts: ReactNode[] = [];
-    const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*[^*\s][^*]*\*|_[^_\s][^_]*_)/g;
+    const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*[^*\s][^*]*\*|(?<![\p{L}\p{N}_])_[^_\s][^_]*_(?![\p{L}\p{N}_]))/gu;
     let last = 0;
     let match: RegExpExecArray | null;
     let n = 0;
@@ -116,7 +117,8 @@ export function Markdown({ text }: { text: string | null | undefined }) {
       );
       continue;
     }
-    const paragraph: string[] = [];
+    // The first line always belongs to the paragraph, whatever it starts with, so the loop always moves on.
+    const paragraph: string[] = [lines[i++].trim()];
     while (
       i < lines.length &&
       lines[i].trim() &&

@@ -28,8 +28,8 @@ export default function SubmissionsScreen() {
   );
 
   if (assignment.isLoading || submissions.isLoading) return <Loading />;
-  if (assignment.isError || !assignment.data) return <ErrorState error={assignment.error} onRetry={() => assignment.refetch()} />;
-  if (submissions.isError) return <ErrorState error={submissions.error} onRetry={() => submissions.refetch()} />;
+  if (!assignment.data) return <ErrorState error={assignment.error} onRetry={() => assignment.refetch()} />;
+  if (!submissions.data) return <ErrorState error={submissions.error} onRetry={() => submissions.refetch()} />;
   const a = assignment.data;
   const due = dueLabel(a.dueDate);
 

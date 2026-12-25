@@ -34,6 +34,32 @@ export function dateTime(value: string | null | undefined): string {
   });
 }
 
+/** "2:30 pm" today, "Mon 2:30 pm" this week, otherwise the date. */
+export function shortTime(value: string | null | undefined, now = new Date()): string {
+  if (!value) return '';
+  const d = new Date(value);
+  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return time;
+  const days = (now.getTime() - d.getTime()) / 86_400_000;
+  if (days >= 0 && days < 6) return `${d.toLocaleDateString('en-IN', { weekday: 'short' })} ${time}`;
+  return date(value);
+}
+
+/** "Today", "Yesterday" or the date, for headings between messages. */
+export function dayLabel(value: string, now = new Date()): string {
+  const d = new Date(value);
+  if (d.toDateString() === now.toDateString()) return 'Today';
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  return d.toDateString() === yesterday.toDateString() ? 'Yesterday' : date(value);
+}
+
+/** "₹4,00,000 – ₹6,00,000 a year". */
+export function salary(min: number | null, max: number | null): string | null {
+  if (min == null && max == null) return null;
+  if (min != null && max != null && Number(min) !== Number(max)) return `${money(min)} – ${money(max)} a year`;
+  return `${min != null && max == null ? 'From ' : ''}${money(min ?? max)} a year`;
+}
+
 export function duration(minutes: number | null | undefined): string {
   const total = Math.max(0, Math.round(minutes ?? 0));
   if (total < 60) return `${total} min`;
@@ -52,7 +78,7 @@ export function dueLabel(due: string | null | undefined, now = Date.now()): { te
     return { text: days >= 1 ? `Overdue by ${days} day${days === 1 ? '' : 's'}` : 'Overdue', overdue: true };
   }
   if (hours < 24) {
-    return { text: hours <= 1 ? 'Due within the hour' : `Due in ${hours} hours`, overdue: false };
+    return { text: ms < 3_600_000 ? 'Due within the hour' : `Due in ${hours} hour${hours === 1 ? '' : 's'}`, overdue: false };
   }
   return { text: `Due in ${days} day${days === 1 ? '' : 's'}`, overdue: false };
 }
@@ -78,26 +104,4 @@ export function firstName(fullName: string | null | undefined): string {
 
 export function rating(value: number | null | undefined): string {
   return value == null ? 'New' : value.toFixed(1);
-}
-
-/** Parses "2027-01-31 18:30" (local time) or an ISO string; returns ISO or null. */
-export function parseLocalDateTime(input: string): string | null {
-  const text = input.trim();
-  if (!text) return null;
-  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/);
-  if (match) {
-    const [, y, mo, d, h = '23', mi = '59'] = match;
-    const value = new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi));
-    return Number.isNaN(value.getTime()) ? null : value.toISOString();
-  }
-  const parsed = new Date(text);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
-}
-
-/** ISO → "2027-01-31 18:30" in local time, for editing. */
-export function toLocalDateTimeInput(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

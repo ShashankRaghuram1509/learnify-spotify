@@ -31,7 +31,7 @@
       "themeColor": "#1B9D4A"
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       "expo-secure-store",
       [
         "expo-video",
@@ -44,6 +44,14 @@
       "expo-sharing",
       "expo-image",
       "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#168A40"
+        }
+      ],
+      "@react-native-community/datetimepicker",
       [
         "expo-splash-screen",
         {

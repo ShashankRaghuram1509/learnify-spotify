@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/lib/auth';
 import type { Role } from '@/lib/types';
@@ -19,14 +20,15 @@ function icon(active: IconName, inactive: IconName) {
 export default function TabsLayout() {
   const { role } = useAuth();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const onlyFor = (...roles: Role[]) => (roles.includes(role) ? undefined : null);
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontWeight: '600' },
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: 58 + insets.bottom },
+        tabBarLabelStyle: { fontWeight: '600', fontSize: 11, lineHeight: 15 },
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
         headerTitleStyle: { fontWeight: '700' },

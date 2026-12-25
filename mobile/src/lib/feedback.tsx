@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Platform, Pressable, Text, View } from 'react-native';
+import { Alert, Animated, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radius, spacing, typography, useTheme } from '@/theme';
@@ -40,6 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
+      {Platform.OS === 'web' ? <ConfirmDialog /> : null}
       {toast ? <ToastView key={toast.id} toast={toast} onDone={() => setToast(null)} /> : null}
     </ToastContext.Provider>
   );
@@ -101,10 +102,23 @@ export function useToast(): ToastApi {
   return value;
 }
 
-/** A yes/no question. React Native Web has no Alert, so the browser's own dialog is used there. */
+interface Question {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  destructive: boolean;
+  answer: (yes: boolean) => void;
+}
+
+let askOnWeb: ((question: Question) => void) | null = null;
+
+/** A yes/no question. */
 export function confirm(title: string, message: string, confirmLabel = 'OK', destructive = false): Promise<boolean> {
   if (Platform.OS === 'web') {
-    return Promise.resolve(typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}`));
+    return new Promise((resolve) => {
+      if (askOnWeb) askOnWeb({ title, message, confirmLabel, destructive, answer: resolve });
+      else resolve(false);
+    });
   }
   return new Promise((resolve) => {
     Alert.alert(
@@ -117,4 +131,56 @@ export function confirm(title: string, message: string, confirmLabel = 'OK', des
       { cancelable: true, onDismiss: () => resolve(false) },
     );
   });
+}
+
+/**
+ * The question inside the page. React Native Web has no Alert, and the browser's own dialog takes the focus away from the
+ * window, which a proctored test would count as a warning.
+ */
+function ConfirmDialog() {
+  const { colors } = useTheme();
+  const [question, setQuestion] = useState<Question | null>(null);
+  useEffect(() => {
+    askOnWeb = setQuestion;
+    return () => {
+      askOnWeb = null;
+    };
+  }, []);
+  const close = (yes: boolean) => {
+    question?.answer(yes);
+    setQuestion(null);
+  };
+  if (!question) return null;
+  const button = (label: string, yes: boolean, fg: string, bg: string) => (
+    <Pressable
+      onPress={() => close(yes)}
+      accessibilityRole="button"
+      style={{ height: 42, paddingHorizontal: spacing.lg, borderRadius: radius.md, justifyContent: 'center', backgroundColor: bg }}
+    >
+      <Text style={[typography.bodyStrong, { color: fg }]}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <Modal transparent visible animationType="fade" onRequestClose={() => close(false)}>
+      <View style={{ flex: 1, backgroundColor: colors.overlay, alignItems: 'center', justifyContent: 'center', padding: spacing.lg }}>
+        <View
+          role="alertdialog"
+          aria-label={question.title}
+          style={{ width: '100%', maxWidth: 420, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.xl, gap: spacing.md }}
+        >
+          <Text style={[typography.h2, { color: colors.text }]}>{question.title}</Text>
+          <Text style={[typography.body, { color: colors.textMuted }]}>{question.message}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm }}>
+            {button('Cancel', false, colors.text, colors.surfaceMuted)}
+            {button(
+              question.confirmLabel,
+              true,
+              question.destructive ? '#FFFFFF' : colors.onPrimary,
+              question.destructive ? '#C92A2A' : colors.primary,
+            )}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
 }

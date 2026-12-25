@@ -23,17 +23,19 @@ import {
 } from '@/components/ui';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { api, ApiError } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { hasMentoring, useAuth, useUser } from '@/lib/auth';
 import { useToast } from '@/lib/feedback';
 import { openUrl } from '@/lib/files';
 import { dueLabel, duration } from '@/lib/format';
-import { keys, useCourseAssignments, useCourseContent, useEnrollment } from '@/lib/queries';
+import { keys, useAssistantStatus, useCourseAssignments, useCourseContent, useEnrollment } from '@/lib/queries';
 import type { EnrollmentDetail, LessonContent } from '@/lib/types';
 import { radius, spacing, useTheme } from '@/theme';
 
 export default function LearnScreen() {
   const { id, lesson: lessonParam } = useLocalSearchParams<{ id: string; lesson?: string }>();
   const { role } = useAuth();
+  const user = useUser();
+  const assistant = useAssistantStatus();
   const { colors } = useTheme();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -82,7 +84,7 @@ export default function LearnScreen() {
   }, [student, current, id]);
 
   if (content.isLoading || (student && enrollment.isLoading)) return <Loading />;
-  if (content.isError) {
+  if (!content.data) {
     if (content.error instanceof ApiError && (content.error.status === 403 || content.error.status === 402)) {
       return (
         <EmptyState
@@ -96,17 +98,43 @@ export default function LearnScreen() {
     }
     return <ErrorState error={content.error} onRetry={() => content.refetch()} />;
   }
-  const data = content.data!;
+  const data = content.data;
 
   const viewer = current ? (
     <View style={{ gap: spacing.lg }}>
-      <LessonViewer lesson={current} onWatchedMinute={reportMinute} />
+      <LessonViewer lesson={current} onWatchedMinute={reportMinute} onExpired={() => content.refetch()} />
       <View style={{ paddingHorizontal: wide ? 0 : spacing.lg, gap: spacing.md }}>
         <Row gap={spacing.sm}>
           <Badge label={`Lesson ${index + 1} of ${lessons.length}`} />
           {current.durationMinutes ? <Badge label={duration(current.durationMinutes)} tone="info" /> : null}
         </Row>
         <Txt variant="title">{current.title}</Txt>
+        {student || assistant.data?.available ? (
+          <Row gap={spacing.sm} wrap>
+            {assistant.data?.available ? (
+              <Button
+                title="Ask about this lesson"
+                icon="sparkles-outline"
+                variant="outline"
+                size="sm"
+                onPress={() =>
+                  router.push({ pathname: '/assistant/[id]', params: { id: 'new', courseId: id, lessonId: current.id, lesson: current.title } })
+                }
+              />
+            ) : null}
+            {student && data.teacherId ? (
+              <Button
+                title="Ask the instructor"
+                icon="chatbubble-outline"
+                variant="outline"
+                size="sm"
+                onPress={() =>
+                  hasMentoring(user) ? router.push({ pathname: '/chat/new', params: { userId: data.teacherId } }) : router.push('/plans')
+                }
+              />
+            ) : null}
+          </Row>
+        ) : null}
         {student ? (
           <Row gap={spacing.md}>
             <Button
@@ -244,10 +272,18 @@ export default function LearnScreen() {
   );
 }
 
-function LessonViewer({ lesson, onWatchedMinute }: { lesson: LessonContent; onWatchedMinute: () => void }) {
+function LessonViewer({
+  lesson,
+  onWatchedMinute,
+  onExpired,
+}: {
+  lesson: LessonContent;
+  onWatchedMinute: () => void;
+  onExpired: () => Promise<unknown>;
+}) {
   const { colors } = useTheme();
   if (lesson.contentType === 'video' && lesson.contentUrl) {
-    return <VideoPlayer key={lesson.id} uri={lesson.contentUrl} onWatchedMinute={onWatchedMinute} />;
+    return <VideoPlayer key={lesson.id} uri={lesson.contentUrl} onWatchedMinute={onWatchedMinute} onExpired={onExpired} />;
   }
   if (lesson.contentType === 'text') {
     return (

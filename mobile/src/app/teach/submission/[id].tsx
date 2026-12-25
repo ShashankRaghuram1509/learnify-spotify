@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Markdown } from '@/components/Markdown';
 import { Avatar, Badge, Banner, Button, Card, ErrorState, Field, ListRow, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useToast } from '@/lib/feedback';
-import { openUrl } from '@/lib/files';
+import { openFetchedUrl, openUrl } from '@/lib/files';
 import { dateTime, plural } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { keys, useSubmission } from '@/lib/queries';
@@ -28,7 +28,7 @@ export default function GradeSubmissionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const detail = useSubmission(id);
   if (detail.isLoading) return <Loading />;
-  if (detail.isError || !detail.data) return <ErrorState error={detail.error} onRetry={() => detail.refetch()} />;
+  if (!detail.data) return <ErrorState error={detail.error} onRetry={() => detail.refetch()} />;
   return <GradeSubmission detail={detail.data} />;
 }
 
@@ -46,8 +46,7 @@ function GradeSubmission({ detail }: { detail: SubmissionDetail }) {
   const openFile = async () => {
     setOpening(true);
     try {
-      const { url } = await api.get<{ url: string }>(`/api/submissions/${s.id}/file`);
-      await openUrl(url);
+      await openFetchedUrl(() => api.get<{ url: string }>(`/api/submissions/${s.id}/file`));
     } catch (error) {
       toast.error(error);
     } finally {
@@ -57,8 +56,8 @@ function GradeSubmission({ detail }: { detail: SubmissionDetail }) {
 
   const grade = async () => {
     const value = Number(marks);
-    if (!marks.trim() || Number.isNaN(value) || value < 0 || value > s.totalMarks) {
-      setErrors({ marksObtained: `Enter marks from 0 to ${s.totalMarks}` });
+    if (!marks.trim() || !Number.isInteger(value) || value < 0 || value > s.totalMarks) {
+      setErrors({ marksObtained: `Enter whole marks from 0 to ${s.totalMarks}` });
       return;
     }
     setErrors({});
@@ -71,15 +70,15 @@ function GradeSubmission({ detail }: { detail: SubmissionDetail }) {
       toast.success(`Graded ${saved.marksObtained}/${saved.totalMarks}`);
       goBack(`/teach/submissions/${a.id}`);
     } catch (error) {
-      if (error instanceof ApiError && Object.keys(error.fieldErrors).length) setErrors(error.fieldErrors);
-      else toast.error(error);
+      if (error instanceof ApiError) setErrors(error.fieldErrors);
+      toast.error(error);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <>
       <Stack.Screen options={{ title: s.studentName ?? 'Submission' }} />
       <Screen
         contentStyle={{ maxWidth: 820, width: '100%', alignSelf: 'center' }}
@@ -153,7 +152,7 @@ function GradeSubmission({ detail }: { detail: SubmissionDetail }) {
               label={`Marks (out of ${s.totalMarks})`}
               value={marks}
               onChangeText={setMarks}
-              keyboardType="decimal-pad"
+              keyboardType="number-pad"
               error={errors.marksObtained}
               placeholder={String(s.totalMarks)}
             />
@@ -168,6 +167,6 @@ function GradeSubmission({ detail }: { detail: SubmissionDetail }) {
           <Banner tone="info" icon="hourglass-outline" title="The student is still taking this test" message="You can grade it once it's submitted." />
         )}
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }

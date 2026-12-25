@@ -1,7 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type ComponentProps, forwardRef, type ReactNode, useState } from 'react';
+import { Image } from 'expo-image';
+import { type ComponentProps, forwardRef, type ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -53,6 +56,27 @@ export function Icon({ name, size = 20, color }: { name: IconName; size?: number
 
 // ---------- Layout ----------
 
+/**
+ * Room for the on-screen keyboard at the bottom of a full-height screen, so the pinned button and the field being typed
+ * in stay visible. Phones draw the app edge to edge, so the system no longer resizes it.
+ */
+export function useKeyboardSpace(): number {
+  const insets = useSafeAreaInsets();
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  // iOS counts the home indicator as part of the keyboard; screens already leave room for it.
+  return Platform.OS === 'ios' ? Math.max(0, height - insets.bottom) : height;
+}
+
 export function Screen({
   children,
   scroll = true,
@@ -73,9 +97,10 @@ export function Screen({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardSpace();
   const padding = padded ? spacing.lg : 0;
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboard }}>
       {scroll ? (
         <ScrollView
           contentContainerStyle={[
@@ -83,6 +108,7 @@ export function Screen({
             contentStyle,
           ]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           refreshControl={
             onRefresh ? (
               <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
@@ -314,6 +340,8 @@ export const Field = forwardRef<
         ref={ref}
         placeholderTextColor={colors.textMuted}
         multiline={multiline}
+        accessibilityLabel={label ?? props.placeholder}
+        accessibilityHint={error ?? hint}
         {...props}
         onFocus={(e) => {
           setFocused(true);
@@ -475,7 +503,13 @@ export function Segmented<T extends string>({
                 : null),
             }}
           >
-            <Txt variant="smallStrong" color={active ? colors.text : colors.textMuted} numberOfLines={1}>
+            <Txt
+              variant="smallStrong"
+              color={active ? colors.text : colors.textMuted}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={{ paddingHorizontal: 4 }}
+            >
               {option.label}
             </Txt>
           </Pressable>
@@ -544,8 +578,18 @@ export function ProgressBar({ value, height = 6, tone }: { value: number; height
   );
 }
 
-export function Avatar({ name, size = 44 }: { name: string | null | undefined; size?: number }) {
+export function Avatar({ name, uri, size = 44 }: { name: string | null | undefined; uri?: string | null; size?: number }) {
   const { colors } = useTheme();
+  if (uri) {
+    return (
+      <Image
+        source={{ uri }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surfaceMuted }}
+        contentFit="cover"
+        accessibilityLabel={name ? `Photo of ${name}` : 'Photo'}
+      />
+    );
+  }
   const initials =
     (name ?? '?')
       .split(/\s+/)
@@ -744,4 +788,103 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       onAction={onRetry}
     />
   );
+}
+
+/** A question's answer as stars: display only, or an input when onChange is given. */
+export function Stars({ value, onChange, size = 16 }: { value: number; onChange?: (value: number) => void; size?: number }) {
+  const { colors } = useTheme();
+  if (!onChange) {
+    return (
+      <Row gap={2}>
+        <View accessible accessibilityLabel={`${value} of 5 stars`} style={{ flexDirection: 'row', gap: 2 }}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Ionicons key={n} name={n <= value ? 'star' : 'star-outline'} size={size} color={colors.premium} />
+          ))}
+        </View>
+      </Row>
+    );
+  }
+  return (
+    <Row gap={spacing.sm}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Pressable
+          key={n}
+          onPress={() => onChange(n)}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`${n} star${n === 1 ? '' : 's'}`}
+          accessibilityState={{ selected: n === value }}
+        >
+          <Ionicons name={n <= value ? 'star' : 'star-outline'} size={size} color={colors.premium} />
+        </Pressable>
+      ))}
+    </Row>
+  );
+}
+
+/** A small round counter, e.g. unread messages. Nothing is drawn for zero. */
+export function CountBadge({ count }: { count: number }) {
+  const { colors } = useTheme();
+  if (count <= 0) return null;
+  return (
+    <View
+      style={{
+        minWidth: 20,
+        height: 20,
+        borderRadius: 10,
+        paddingHorizontal: 6,
+        backgroundColor: colors.danger,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ color: '#FFFFFF', fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{count > 99 ? '99+' : count}</Text>
+    </View>
+  );
+}
+
+/** Search box used above lists. */
+export function SearchBox({ value, onChangeText, placeholder }: { value: string; onChangeText: (text: string) => void; placeholder: string }) {
+  const { colors } = useTheme();
+  return (
+    <Row
+      gap={spacing.sm}
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: radius.md,
+        paddingHorizontal: spacing.md,
+        height: 46,
+      }}
+    >
+      <Ionicons name="search" size={18} color={colors.textMuted} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel={placeholder}
+        autoCorrect={false}
+        returnKeyType="search"
+        style={[typography.body, { flex: 1, color: colors.text, height: '100%', paddingVertical: 0 }]}
+      />
+      {value ? <IconButton icon="close-circle" label="Clear search" color={colors.textMuted} onPress={() => onChangeText('')} /> : null}
+    </Row>
+  );
+}
+
+/** The text after the user has stopped typing for a moment. */
+export function useSettled(text: string, ms = 300): string {
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), ms);
+    return () => clearTimeout(timer);
+  }, [text, ms]);
+  return settled;
+}
+
+/** Content width for reading and forms on large screens. */
+export function column(maxWidth: number) {
+  return { maxWidth, width: '100%', alignSelf: 'center' } as const;
 }

@@ -25,7 +25,7 @@ export default function ProfileScreen() {
     <Screen contentStyle={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}>
       <Card>
         <Row gap={spacing.lg}>
-          <Avatar name={user.fullName} size={64} />
+          <Avatar name={user.fullName} uri={user.avatarUrl} size={64} />
           <View style={{ flex: 1, gap: 4 }}>
             <Txt variant="h2" numberOfLines={1}>
               {user.fullName}
@@ -70,6 +70,8 @@ export default function ProfileScreen() {
         <ListRow icon="person-outline" title="Edit profile" onPress={() => router.push('/edit-profile')} />
         <Divider />
         <ListRow icon="key-outline" title="Change password" onPress={() => router.push('/change-password')} />
+        <Divider />
+        <ListRow icon="notifications-outline" title="Notification settings" onPress={() => router.push('/notification-settings')} />
         {role === 'student' ? (
           <>
             <Divider />
@@ -84,6 +86,12 @@ export default function ProfileScreen() {
             <ListRow icon="receipt-outline" tone="info" title="All payments" onPress={() => router.push('/admin/payments')} />
           </>
         ) : null}
+      </Card>
+
+      <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
+        <ListRow icon="help-buoy-outline" tone="info" title="Contact us" onPress={() => router.push('/contact')} />
+        <Divider />
+        <ListRow icon="person-remove-outline" tone="danger" title="Delete my account" onPress={() => router.push('/delete-account')} />
       </Card>
 
       <Button title="Sign out" variant="danger" icon="log-out-outline" onPress={doSignOut} />

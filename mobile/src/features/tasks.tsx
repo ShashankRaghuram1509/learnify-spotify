@@ -45,7 +45,7 @@ export function StudentTasks() {
       />
       {assignments.isLoading ? (
         <Loading />
-      ) : assignments.isError ? (
+      ) : !assignments.data ? (
         <ErrorState error={assignments.error} onRetry={() => assignments.refetch()} />
       ) : list.length ? (
         <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
@@ -107,7 +107,7 @@ export function TeacherTasks() {
       />
       {assignments.isLoading ? (
         <Loading />
-      ) : assignments.isError ? (
+      ) : !assignments.data ? (
         <ErrorState error={assignments.error} onRetry={() => assignments.refetch()} />
       ) : list.length ? (
         <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>

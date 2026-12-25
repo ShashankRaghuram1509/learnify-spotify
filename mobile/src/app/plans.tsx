@@ -22,8 +22,7 @@ export default function PlansScreen() {
   const buy = async (planName: string) => {
     setBuying(planName);
     try {
-      const outcome = await checkout({ planName });
-      if (outcome === 'dismissed') toast.show("Checkout closed. You haven't been charged.");
+      await checkout({ planName });
     } catch (error) {
       toast.error(error);
     } finally {
@@ -32,7 +31,7 @@ export default function PlansScreen() {
   };
 
   if (plans.isLoading) return <Loading />;
-  if (plans.isError) return <ErrorState error={plans.error} onRetry={() => plans.refetch()} />;
+  if (!plans.data) return <ErrorState error={plans.error} onRetry={() => plans.refetch()} />;
   const wide = width >= 900;
   return (
     <Screen contentStyle={{ maxWidth: 1100, width: '100%', alignSelf: 'center' }}>
@@ -44,7 +43,7 @@ export default function PlansScreen() {
         <Banner tone="success" icon="diamond" title={`You're on ${sub.tier}`} message={`Active until ${date(sub.expiresAt)}. Buying another plan starts a new year from today.`} />
       ) : null}
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: spacing.lg }}>
-        {(plans.data ?? []).map((plan) => {
+        {plans.data.map((plan) => {
           const current = sub.active && sub.tier?.toLowerCase() === plan.name.toLowerCase();
           return (
             <Card

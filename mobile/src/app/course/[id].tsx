@@ -6,7 +6,7 @@ import { View } from 'react-native';
 
 import { CourseCover, CourseMeta, LessonRow } from '@/components/course';
 import { Markdown } from '@/components/Markdown';
-import { Badge, Banner, Button, Card, ErrorState, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
+import { Badge, Banner, Button, Card, ErrorState, Loading, Row, Screen, SectionHeader, Stars, Txt } from '@/components/ui';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { api, ApiError } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
@@ -37,6 +37,7 @@ export default function CourseDetailScreen() {
     mutationFn: () => api.post<Enrollment>('/api/enrollments', { courseId: id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: keys.enrollment(id) });
+      queryClient.invalidateQueries({ queryKey: keys.content(id) }); // it was refused before enrolling
       queryClient.invalidateQueries({ queryKey: keys.enrollments });
       queryClient.invalidateQueries({ queryKey: keys.myAssignments });
       toast.success("You're enrolled");
@@ -53,8 +54,7 @@ export default function CourseDetailScreen() {
   const buy = async () => {
     setBuying(true);
     try {
-      const outcome = await checkout({ courseId: id });
-      if (outcome === 'dismissed') toast.show("Checkout closed. You haven't been charged.");
+      await checkout({ courseId: id });
     } catch (error) {
       toast.error(error);
     } finally {
@@ -63,11 +63,13 @@ export default function CourseDetailScreen() {
   };
 
   if (course.isLoading) return <Loading />;
-  if (course.isError || !course.data) return <ErrorState error={course.error} onRetry={() => course.refetch()} />;
+  if (!course.data) return <ErrorState error={course.error} onRetry={() => course.refetch()} />;
   const c = course.data;
   const owner = role === 'admin' || c.teacherId === user.id;
   const enrolled = !!enrollment.data;
   const hasAccess = !paid || user.subscription.active || !!purchase.data?.purchased;
+  const reviewList = reviews.data?.pages.flatMap((p) => p.reviews.content) ?? [];
+  const reviewCount = reviews.data?.pages[0]?.reviewCount ?? c.reviewCount;
 
   let footer: React.ReactNode;
   if (owner) {
@@ -79,6 +81,8 @@ export default function CourseDetailScreen() {
     );
   } else if (role !== 'student') {
     footer = null;
+  } else if (enrollment.isLoading || (paid && purchase.isLoading)) {
+    footer = <Button title="Loading…" size="lg" loading />;
   } else if (enrolled) {
     footer = (
       <Button
@@ -189,20 +193,14 @@ export default function CourseDetailScreen() {
           />
           <Row gap={spacing.sm}>
             <Ionicons name="star" size={22} color={colors.premium} />
-            <Txt variant="title">{rating(reviews.data?.averageRating ?? c.averageRating)}</Txt>
-            <Txt muted>
-              · {reviews.data?.reviewCount ?? c.reviewCount} review{(reviews.data?.reviewCount ?? c.reviewCount) === 1 ? '' : 's'}
-            </Txt>
+            <Txt variant="title">{rating(reviews.data?.pages[0]?.averageRating ?? c.averageRating)}</Txt>
+            <Txt muted>· {plural(reviewCount, 'review')}</Txt>
           </Row>
-          {(reviews.data?.reviews.content ?? []).map((r) => (
+          {reviewList.map((r) => (
             <Card key={r.id}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <Txt variant="bodyStrong">{r.userName ?? 'Student'}</Txt>
-                <Row gap={2}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <Ionicons key={n} name={n <= r.rating ? 'star' : 'star-outline'} size={14} color={colors.premium} />
-                  ))}
-                </Row>
+                <Stars value={r.rating} size={14} />
               </Row>
               {r.comment ? <Txt style={{ marginTop: spacing.xs }}>{r.comment}</Txt> : null}
               <Txt variant="small" muted style={{ marginTop: spacing.xs }}>
@@ -210,7 +208,10 @@ export default function CourseDetailScreen() {
               </Txt>
             </Card>
           ))}
-          {reviews.data && !reviews.data.reviews.content.length ? <Txt muted>No reviews yet.</Txt> : null}
+          {reviews.data && !reviewList.length ? <Txt muted>No reviews yet.</Txt> : null}
+          {reviews.hasNextPage ? (
+            <Button title="More reviews" variant="outline" size="sm" loading={reviews.isFetchingNextPage} onPress={() => reviews.fetchNextPage()} />
+          ) : null}
         </View>
       </Screen>
     </>

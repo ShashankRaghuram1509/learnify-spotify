@@ -1,10 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, logout, onSessionChange, restoreSession, storeSession } from './api';
+import { clearDrafts } from './drafts';
+import { unregisterPush } from './push';
 import type { AuthResponse, Role, User } from './types';
 
-type Status = 'loading' | 'signedOut' | 'signedIn';
+/** unreachable: there is a saved session, but the server could not be asked about it yet. */
+type Status = 'loading' | 'signedOut' | 'signedIn' | 'unreachable';
 
 interface AuthContextValue {
   status: Status;
@@ -14,6 +17,10 @@ interface AuthContextValue {
   signIn(email: string, password: string): Promise<void>;
   signUp(fullName: string, email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Deletes the account and everything personal in it, then signs out. */
+  deleteAccount(password: string): Promise<void>;
+  /** Tries the saved session again after the server could not be reached. */
+  retry(): void;
   /** Reloads the profile, e.g. after a plan purchase. */
   refreshUser(): Promise<User | null>;
   setUser(user: User): void;
@@ -31,54 +38,80 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<User | null>(null);
+  const userId = useRef<string | null>(null);
 
-  const apply = useCallback((session: AuthResponse | null) => {
-    setUser(session?.user ?? null);
-    setStatus(session ? 'signedIn' : 'signedOut');
-  }, []);
-
-  useEffect(() => {
-    onSessionChange((session) => {
-      if (!session) {
+  const apply = useCallback(
+    (session: AuthResponse | null) => {
+      const id = session?.user.id ?? null;
+      if (id !== userId.current) {
+        // Nothing loaded for one person may be shown to the next (another tab can switch accounts too).
         queryClient.clear();
+        userId.current = id;
       }
-      apply(session);
-    });
+      setUser(session?.user ?? null);
+      setStatus(session ? 'signedIn' : 'signedOut');
+    },
+    [queryClient],
+  );
+
+  const restore = useCallback(() => {
     restoreSession()
       .then(apply)
-      // Offline at start-up: show sign-in; the saved session is kept for the next launch.
-      .catch(() => setStatus('signedOut'));
-  }, [apply, queryClient]);
+      .catch(() => setStatus('unreachable'));
+  }, [apply]);
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
-      const session = await api.post<AuthResponse>('/api/auth/login', { email: email.trim(), password }, { auth: false });
+  useEffect(() => {
+    onSessionChange(apply);
+    restore();
+  }, [apply, restore]);
+
+  const start = useCallback(
+    async (session: AuthResponse) => {
       await storeSession(session);
-      queryClient.clear();
       apply(session);
     },
-    [apply, queryClient],
+    [apply],
+  );
+
+  const signIn = useCallback(
+    async (email: string, password: string) =>
+      start(await api.post<AuthResponse>('/api/auth/login', { email: email.trim(), password }, { auth: false })),
+    [start],
   );
 
   const signUp = useCallback(
-    async (fullName: string, email: string, password: string) => {
-      const session = await api.post<AuthResponse>(
-        '/api/auth/register',
-        { fullName: fullName.trim(), email: email.trim(), password },
-        { auth: false },
-      );
-      await storeSession(session);
-      queryClient.clear();
-      apply(session);
-    },
-    [apply, queryClient],
+    async (fullName: string, email: string, password: string) =>
+      start(
+        await api.post<AuthResponse>(
+          '/api/auth/register',
+          { fullName: fullName.trim(), email: email.trim(), password },
+          { auth: false },
+        ),
+      ),
+    [start],
   );
 
   const signOut = useCallback(async () => {
+    await unregisterPush();
     await logout();
-    queryClient.clear();
+    await clearDrafts();
     apply(null);
-  }, [apply, queryClient]);
+  }, [apply]);
+
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await api.post('/api/users/me/delete', { password });
+      await storeSession(null);
+      await clearDrafts();
+      apply(null);
+    },
+    [apply],
+  );
+
+  const retry = useCallback(() => {
+    setStatus('loading');
+    restore();
+  }, [restore]);
 
   const refreshUser = useCallback(async () => {
     const fresh = await api.get<User>('/api/users/me');
@@ -87,8 +120,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, role: primaryRole(user), signIn, signUp, signOut, refreshUser, setUser }),
-    [status, user, signIn, signUp, signOut, refreshUser],
+    () => ({ status, user, role: primaryRole(user), signIn, signUp, signOut, deleteAccount, retry, refreshUser, setUser }),
+    [status, user, signIn, signUp, signOut, deleteAccount, retry, refreshUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -116,4 +149,10 @@ export function useUser(): User {
     throw new Error('No signed-in user');
   }
   return current;
+}
+
+/** Whether the user's plan includes instructor chat, live sessions and the AI assistant. */
+export function hasMentoring(user: User): boolean {
+  if (user.roles.includes('teacher') || user.roles.includes('admin')) return true;
+  return user.subscription.active && /premium/i.test(user.subscription.tier ?? '');
 }
