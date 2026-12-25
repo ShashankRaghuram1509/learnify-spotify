@@ -1,11 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { router, Stack, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Platform, Pressable, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 
+import { Bubble, Composer, ComposerBar } from '@/components/Composer';
 import { Banner, Button, column, EmptyState, ErrorState, Loading, Txt, useKeyboardSpace } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useUser } from '@/lib/auth';
@@ -13,9 +12,9 @@ import { useToast } from '@/lib/feedback';
 import { dayLabel } from '@/lib/format';
 import { keys, useConversation, useMessages } from '@/lib/queries';
 import type { ChatMessage } from '@/lib/types';
-import { radius, spacing, typography, useTheme } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
-type Bubble = ChatMessage & { state?: 'sending' | 'failed' };
+type Outgoing = ChatMessage & { state?: 'sending' | 'failed' };
 
 export default function ConversationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,18 +26,17 @@ function ConversationView({ id }: { id: string }) {
   const { colors } = useTheme();
   const user = useUser();
   const toast = useToast();
-  const insets = useSafeAreaInsets();
   const keyboard = useKeyboardSpace();
   const focused = useIsFocused();
   const queryClient = useQueryClient();
   const conversation = useConversation(id);
   const messages = useMessages(id);
   const [text, setText] = useState('');
-  const [outbox, setOutbox] = useState<Bubble[]>([]);
+  const [outbox, setOutbox] = useState<Outgoing[]>([]);
 
   const received = messages.data?.pages.flatMap((p) => p.messages) ?? [];
   const arrived = new Set(received.map((m) => m.clientId).filter(Boolean));
-  const bubbles: Bubble[] = [...outbox.filter((m) => !arrived.has(m.clientId)), ...received];
+  const bubbles: Outgoing[] = [...outbox.filter((m) => !arrived.has(m.clientId)), ...received];
 
   // What is on screen has been read.
   const newest = received.find((m) => !m.mine)?.id;
@@ -53,7 +51,7 @@ function ConversationView({ id }: { id: string }) {
       .catch(() => undefined);
   }, [newest, focused, id, queryClient]);
 
-  const deliver = async (bubble: Bubble) => {
+  const deliver = async (bubble: Outgoing) => {
     setOutbox((all) => [bubble, ...all.filter((m) => m.clientId !== bubble.clientId)]);
     try {
       // The server recognises the clientId, so sending again after a lost answer never doubles a message.
@@ -115,68 +113,24 @@ function ConversationView({ id }: { id: string }) {
           ) : !messages.data ? (
             <ErrorState error={messages.error} onRetry={() => messages.refetch()} />
           ) : (
-            <EmptyState icon="chatbubble-outline" title="Say hello" message={`This is the start of your conversation with ${c.otherName ?? 'them'}.`} />
+            <EmptyState icon="chatbubble-outline" title="Say hello" message={`Your messages to ${c.otherName ?? 'them'} show up here.`} />
           )}
         </View>
       )}
-      <View style={{ borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface, paddingBottom: keyboard ? 0 : insets.bottom }}>
-        <View style={[{ padding: spacing.md }, column(820)]}>
-          {c.canSend ? (
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}>
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder="Write a message"
-                placeholderTextColor={colors.textMuted}
-                accessibilityLabel="Message"
-                multiline
-                maxLength={4000}
-                onKeyPress={(e) => {
-                  // On a computer Enter sends and Shift+Enter starts a new line, as in other chats.
-                  const key = e.nativeEvent as unknown as KeyboardEvent;
-                  if (Platform.OS === 'web' && key.key === 'Enter' && !key.shiftKey && !key.isComposing) {
-                    e.preventDefault();
-                    send();
-                  }
-                }}
-                style={[
-                  typography.body,
-                  {
-                    flex: 1,
-                    minHeight: 44,
-                    maxHeight: 130,
-                    color: colors.text,
-                    backgroundColor: colors.background,
-                    borderRadius: radius.lg,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: 10,
-                  },
-                ]}
-              />
-              <Pressable
-                onPress={send}
-                disabled={!text.trim()}
-                accessibilityRole="button"
-                accessibilityLabel="Send"
-                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', opacity: text.trim() ? 1 : 0.4 }}
-              >
-                <Ionicons name="send" size={18} color={colors.onPrimary} />
-              </Pressable>
-            </View>
-          ) : (
-            <Banner tone="premium" icon="diamond-outline" title="Writing to instructors is part of the Premium plans">
-              <Button title="See plans" size="sm" onPress={() => router.push('/plans')} />
-            </Banner>
-          )}
-        </View>
-      </View>
+      <ComposerBar keyboard={keyboard}>
+        {c.canSend ? (
+          <Composer value={text} onChangeText={setText} onSend={send} placeholder="Write a message" label="Message" sendLabel="Send" />
+        ) : (
+          <Banner tone="premium" icon="diamond-outline" title="Writing to instructors is part of the Premium plans">
+            <Button title="See plans" size="sm" onPress={() => router.push('/plans')} style={{ alignSelf: 'flex-start' }} />
+          </Banner>
+        )}
+      </ComposerBar>
     </View>
   );
 }
 
-function MessageBubble({ message: m, onRetry }: { message: Bubble; onRetry: () => void }) {
+function MessageBubble({ message: m, onRetry }: { message: Outgoing; onRetry: () => void }) {
   const { colors } = useTheme();
   const failed = m.state === 'failed';
   return (
@@ -185,18 +139,7 @@ function MessageBubble({ message: m, onRetry }: { message: Bubble; onRetry: () =
       onPress={onRetry}
       style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', maxWidth: '82%', marginBottom: spacing.sm, opacity: m.state === 'sending' ? 0.6 : 1 }}
     >
-      <View
-        style={{
-          backgroundColor: m.mine ? colors.primarySoft : colors.surface,
-          borderWidth: 1,
-          borderColor: failed ? colors.danger : m.mine ? colors.primarySoft : colors.border,
-          borderRadius: radius.lg,
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.sm,
-        }}
-      >
-        <Txt selectable={!failed}>{m.body}</Txt>
-      </View>
+      <Bubble text={m.body} mine={m.mine} selectable={!failed} />
       <Txt variant="small" color={failed ? colors.danger : colors.textMuted} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', marginTop: 2 }}>
         {failed
           ? 'Not sent. Tap to try again'

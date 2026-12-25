@@ -1,8 +1,9 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Divider, EmptyState, ErrorState, Loading, Row, Screen, Segmented, Txt } from '@/components/ui';
+import { Mark } from '@/components/brand';
+import { Avatar, Badge, Button, Card, column, EmptyState, ErrorState, ListRow, Loading, Row, Screen, Segmented, Txt } from '@/components/ui';
 import { dateTime, dueLabel, plural } from '@/lib/format';
 import { useAssignment, useRefreshOnFocus, useSubmissions } from '@/lib/queries';
 import type { Submission } from '@/lib/types';
@@ -34,82 +35,71 @@ export default function SubmissionsScreen() {
   const due = dueLabel(a.dueDate);
 
   return (
-    <>
-      <Stack.Screen options={{ title: a.title }} />
-      <Screen refreshing={submissions.isRefetching} onRefresh={() => submissions.refetch()} contentStyle={{ maxWidth: 820, width: '100%', alignSelf: 'center' }}>
-        <View style={{ gap: spacing.xs }}>
-          <Row gap={spacing.sm} wrap>
-            <Badge label={a.type === 'test' ? 'Timed test' : 'Assignment'} tone={a.type === 'test' ? 'info' : 'success'} />
-            {a.proctoringEnabled ? <Badge label="Proctored" tone="warning" icon="eye-outline" /> : null}
-            {!a.published ? <Badge label="Hidden" /> : null}
-            {due ? <Badge label={due.text} tone={due.overdue ? 'danger' : 'neutral'} /> : null}
-          </Row>
-          <Txt variant="h2">{a.title}</Txt>
-          <Txt variant="small" muted>
-            {a.courseTitle} · {all.length} submission{all.length === 1 ? '' : 's'} · {pending.length} to grade
-          </Txt>
-        </View>
-        <Row gap={spacing.sm}>
-          <Button title="Edit" icon="create-outline" variant="outline" size="sm" onPress={() => router.push({ pathname: '/teach/assignment-form', params: { id } })} />
+    <Screen refreshing={submissions.isRefetching} onRefresh={() => submissions.refetch()} contentStyle={column(820)}>
+      <View style={{ gap: spacing.sm }}>
+        <Txt variant="title" accessibilityRole="header">
+          {a.title}
+        </Txt>
+        <Txt muted>
+          {[a.courseTitle, plural(all.length, 'answer'), `${a.totalMarks} marks`].filter(Boolean).join(', ')}
+        </Txt>
+        <Row gap={spacing.sm} wrap style={{ minHeight: 38 }}>
+          {a.proctoringEnabled ? <Badge label="Proctored" tone="warning" icon="eye-outline" /> : null}
+          {!a.published ? <Badge label="Hidden" /> : null}
+          {due ? <Badge label={due.text} tone={due.overdue ? 'danger' : 'neutral'} /> : null}
+          <Button title="Edit" icon="pencil-outline" variant="outline" size="sm" onPress={() => router.push({ pathname: '/teach/assignment-form', params: { id } })} />
         </Row>
-        <Segmented
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: 'pending', label: `To grade (${pending.length})` },
-            { value: 'graded', label: 'Graded' },
-            { value: 'all', label: 'All' },
-          ]}
+      </View>
+      <Segmented
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'pending', label: `To grade (${pending.length})` },
+          { value: 'graded', label: 'Graded' },
+          { value: 'all', label: 'All' },
+        ]}
+      />
+      {list.length ? (
+        <Card padded={false} style={{ paddingHorizontal: spacing.lg, paddingVertical: 4 }}>
+          {list.map((s) => (
+            <SubmissionRow key={s.id} submission={s} proctored={a.proctoringEnabled} />
+          ))}
+        </Card>
+      ) : (
+        <EmptyState
+          icon={filter === 'pending' ? 'checkmark-done-outline' : 'file-tray-outline'}
+          title={filter === 'pending' ? 'Everything is graded' : 'No answers yet'}
+          message="New answers show up here as soon as a student hands them in."
         />
-        {list.length ? (
-          <Card padded={false}>
-            {list.map((s, i) => (
-              <View key={s.id}>
-                {i > 0 ? <Divider /> : null}
-                <SubmissionRow submission={s} proctored={a.proctoringEnabled} />
-              </View>
-            ))}
-          </Card>
-        ) : (
-          <EmptyState
-            icon={filter === 'pending' ? 'checkmark-done-outline' : 'file-tray-outline'}
-            title={filter === 'pending' ? 'All caught up' : 'Nothing here yet'}
-            message={filter === 'pending' ? 'No submissions are waiting for a grade.' : undefined}
-          />
-        )}
-      </Screen>
-    </>
+      )}
+    </Screen>
   );
 }
 
 function SubmissionRow({ submission: s, proctored }: { submission: Submission; proctored: boolean }) {
-  const status =
-    s.status === 'graded'
-      ? { label: `${s.marksObtained}/${s.totalMarks}`, tone: 'success' as const }
-      : s.status === 'in_progress'
-        ? { label: 'In progress', tone: 'info' as const }
-        : { label: 'To grade', tone: 'warning' as const };
+  const failed = proctored && s.violationCount >= 10;
   return (
-    <Card padded={false} style={{ borderWidth: 0, borderRadius: 0 }} onPress={() => router.push(`/teach/submission/${s.id}`)}>
-      <Row gap={spacing.md} style={{ padding: spacing.lg }}>
-        <Avatar name={s.studentName} size={40} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="bodyStrong" numberOfLines={1}>
-            {s.studentName ?? 'Student'}
-          </Txt>
-          <Txt variant="small" muted numberOfLines={1}>
-            {[
-              s.attemptNumber > 1 ? `Attempt ${s.attemptNumber}` : null,
-              s.submittedAt ? dateTime(s.submittedAt) : 'Not submitted',
-              s.late ? 'Late' : null,
-              proctored ? plural(s.violationCount, 'warning') : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Txt>
-        </View>
-        <Badge label={status.label} tone={proctored && s.violationCount >= 10 && s.status !== 'graded' ? 'danger' : status.tone} />
-      </Row>
-    </Card>
+    <ListRow
+      leading={<Avatar name={s.studentName} size={42} />}
+      title={s.studentName ?? 'Student'}
+      subtitle={[
+        s.attemptNumber > 1 ? `Attempt ${s.attemptNumber}` : null,
+        s.submittedAt ? dateTime(s.submittedAt) : 'Not handed in yet',
+        s.late ? 'late' : null,
+        proctored ? plural(s.violationCount, 'warning') : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      right={
+        s.status === 'graded' ? (
+          <Mark marks={s.marksObtained} total={s.totalMarks} />
+        ) : s.status === 'in_progress' ? (
+          <Badge label="Still running" />
+        ) : (
+          <Badge label={failed ? 'Failed by warnings' : 'To grade'} tone={failed ? 'danger' : 'primary'} />
+        )
+      }
+      onPress={() => router.push(`/teach/submission/${s.id}`)}
+    />
   );
 }

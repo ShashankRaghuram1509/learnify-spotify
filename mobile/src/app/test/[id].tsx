@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { AttachmentButton, GradeCard } from '@/components/assessment';
+import { Mark, ProgressStroke } from '@/components/brand';
 import { Markdown } from '@/components/Markdown';
-import { Badge, Banner, Button, Card, EmptyState, ErrorState, Field, ListRow, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
+import { Banner, Button, Card, column, EmptyState, ErrorState, Field, ListRow, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { api, ApiError, errorMessage, serverNow } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { loadDraft, removeDraft, saveDraft } from '@/lib/drafts';
@@ -16,7 +17,7 @@ import { clock, date, dateTime, plural } from '@/lib/format';
 import { enterFullscreen, exitFullscreen, useProctoring } from '@/lib/proctoring';
 import { keys, useAssignment, useMyAssignments, useMySubmissions } from '@/lib/queries';
 import type { Submission } from '@/lib/types';
-import { radius, spacing, useTheme } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 const FAIL_THRESHOLD = 10;
 /** How long after the time limit the server still accepts the answers. */
@@ -163,7 +164,7 @@ export default function TestScreen() {
     if (!timeUp || !attempt || submitting) return;
     if (!autoSubmitted.current) {
       autoSubmitted.current = true;
-      toast.show('Time’s up — submitting your answers');
+      toast.show('Time is up. Handing in your answers');
       submitAttempt(attempt);
       return;
     }
@@ -172,7 +173,7 @@ export default function TestScreen() {
   }, [timeUp, tooLate, attempt, submitting, failureCount, submitError, toast, submitAttempt]);
 
   usePreventRemove(running && !leaving, ({ data }) => {
-    confirm('Leave the test?', 'The timer keeps running, and your answers are submitted when time runs out.', 'Leave', true).then(
+    confirm('Leave the test?', 'The timer keeps running, and your answers are handed in when time runs out.', 'Leave', true).then(
       (leave) => leave && setLeaving(data.action),
     );
   });
@@ -202,8 +203,8 @@ export default function TestScreen() {
       return;
     }
     setLinkError(null);
-    const message = answer.trim() || link.trim() ? "You can't change them after submitting." : "You haven't written an answer yet.";
-    if (await confirm('Submit your answers?', message, 'Submit')) {
+    const message = answer.trim() || link.trim() ? "You can't change them afterwards." : "You haven't written an answer yet.";
+    if (await confirm('Hand in your answers?', message, 'Hand in')) {
       submit.mutate(attempt);
     }
   };
@@ -212,18 +213,18 @@ export default function TestScreen() {
   if (result) {
     const failed = a.proctoringEnabled && Math.max(violations, result.violationCount) >= FAIL_THRESHOLD;
     return (
-      <Screen contentStyle={{ maxWidth: 640, width: '100%', alignSelf: 'center' }}>
+      <Screen contentStyle={column(640)}>
         <Stack.Screen options={{ title: a.title, gestureEnabled: true }} />
         <EmptyState
           icon={failed ? 'alert-circle-outline' : 'checkmark-done-circle-outline'}
-          title={failed ? 'Submitted — attempt failed' : 'Test submitted'}
+          title={failed ? 'Handed in, but this attempt failed' : 'Your test is handed in'}
           message={
             failed
               ? `This attempt had ${Math.max(violations, result.violationCount)} proctoring warnings, so it counts as a failed attempt. Three failed attempts block the test for 10 days.`
-              : 'Your instructor will grade it. You will see your marks under Tasks.'
+              : 'Your instructor will grade it. Your marks show up under Tasks.'
           }
         />
-        {result.late ? <Banner tone="warning" icon="time-outline" title="Submitted after the time limit" /> : null}
+        {result.late ? <Banner tone="warning" icon="time-outline" title="Handed in after the time limit" /> : null}
         {unsent ? (
           <Banner
             tone="warning"
@@ -242,39 +243,30 @@ export default function TestScreen() {
   // ---------- In progress ----------
   if (running && attempt) {
     const low = remaining !== null && remaining <= 60;
+    const total = deadline !== null && attempt.startedAt ? (deadline - new Date(attempt.startedAt).getTime()) / 1000 : null;
     return (
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ title: a.title, gestureEnabled: false }} />
         {proctored && Platform.OS !== 'web' ? <PreventCapture /> : null}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: spacing.lg,
-            paddingVertical: spacing.md,
-            backgroundColor: low ? colors.dangerSoft : colors.surface,
-            borderBottomWidth: 1,
-            borderBottomColor: colors.border,
-          }}
-        >
-          <Row gap={spacing.sm}>
-            <Ionicons name="timer-outline" size={22} color={low ? colors.danger : colors.text} />
-            <Txt variant="title" color={low ? colors.danger : colors.text} style={{ fontVariant: ['tabular-nums'] }}>
-              {remaining === null ? '—' : clock(remaining)}
-            </Txt>
-          </Row>
-          {a.proctoringEnabled ? (
-            <Badge
-              label={`Warnings ${violations}/${FAIL_THRESHOLD}`}
-              tone={violations >= FAIL_THRESHOLD ? 'danger' : violations >= 5 ? 'warning' : 'neutral'}
-              icon="eye-outline"
-            />
-          ) : null}
+        <View style={{ backgroundColor: low ? colors.dangerSoft : colors.hero, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 14 }}>
+          <View style={{ maxWidth: 788, width: '100%', alignSelf: 'center', gap: 6 }}>
+            <Row gap={spacing.lg} style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+              <View accessible accessibilityLabel={remaining === null ? 'No time limit' : `${clock(remaining)} left`}>
+                <Txt variant="caption" color={low ? colors.danger : colors.onHeroMuted}>
+                  {remaining === null ? 'Take your time' : 'Time left'}
+                </Txt>
+                <Txt variant="display" color={low ? colors.danger : colors.onHero} style={{ fontVariant: ['tabular-nums'] }}>
+                  {remaining === null ? 'No limit' : clock(remaining)}
+                </Txt>
+              </View>
+              {a.proctoringEnabled ? <Warnings count={violations} low={low} /> : null}
+            </Row>
+            {remaining !== null && total ? <ProgressStroke value={100 - (remaining / total) * 100} height={8} onHero={!low} /> : null}
+          </View>
         </View>
         <Screen
-          contentStyle={{ maxWidth: 820, width: '100%', alignSelf: 'center' }}
-          footer={<Button title="Submit answers" icon="send" size="lg" loading={submit.isPending} onPress={handIn} />}
+          contentStyle={column(820)}
+          footer={<Button title="Hand in" icon="send" size="lg" loading={submit.isPending} onPress={handIn} />}
         >
           {timeUp && submitError ? (
             <Banner
@@ -318,7 +310,7 @@ export default function TestScreen() {
             error={linkError}
           />
           <Txt variant="small" muted>
-            Started {dateTime(attempt.startedAt)} · attempt {attempt.attemptNumber}
+            Attempt {attempt.attemptNumber}, started {dateTime(attempt.startedAt)}
           </Txt>
         </Screen>
       </View>
@@ -329,7 +321,7 @@ export default function TestScreen() {
   const canStart = student && !blocked && (attemptsLeft === null || attemptsLeft > 0 || !!inProgress);
   return (
     <Screen
-      contentStyle={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}
+      contentStyle={column(720)}
       refreshing={attempts.isRefetching}
       onRefresh={() => {
         attempts.refetch();
@@ -338,7 +330,7 @@ export default function TestScreen() {
       footer={
         student ? (
           <Button
-            title={inProgress ? 'Resume attempt' : 'Start test'}
+            title={inProgress ? 'Go on with the test' : 'Start the test'}
             icon="play"
             size="lg"
             disabled={!canStart}
@@ -346,24 +338,25 @@ export default function TestScreen() {
             onPress={begin}
           />
         ) : (
-          <Button title="View submissions" icon="people-outline" onPress={() => router.push(`/teach/submissions/${a.id}`)} />
+          <Button title="See the answers" icon="people-outline" onPress={() => router.push(`/teach/submissions/${a.id}`)} />
         )
       }
     >
-      <Stack.Screen options={{ title: a.title, gestureEnabled: true }} />
+      <Stack.Screen options={{ title: 'Test', gestureEnabled: true }} />
       <View style={{ gap: spacing.sm }}>
-        <Row gap={spacing.sm} wrap>
-          <Badge label="Timed test" tone="info" icon="timer-outline" />
-          {a.durationMinutes ? <Badge label={`${a.durationMinutes} minutes`} /> : null}
-          <Badge label={`${a.totalMarks} marks`} />
-          {a.proctoringEnabled ? <Badge label="Proctored" tone="warning" icon="eye-outline" /> : null}
-        </Row>
-        <Txt variant="title">{a.title}</Txt>
-        <Txt variant="small" muted>
+        <Txt variant="title" accessibilityRole="header">
+          {a.title}
+        </Txt>
+        <Txt muted>
           {a.courseTitle}
-          {a.dueDate ? ` · available until ${dateTime(a.dueDate)}` : ''}
+          {a.dueDate ? `, open until ${dateTime(a.dueDate)}` : ''}
         </Txt>
       </View>
+      <Row gap={spacing.md} style={{ alignItems: 'stretch' }}>
+        <Fact value={a.durationMinutes ? String(a.durationMinutes) : '∞'} label={a.durationMinutes ? 'minutes' : 'no time limit'} />
+        <Fact value={String(a.totalMarks)} label="marks" />
+        <Fact value={attemptsLeft === null ? '∞' : String(attemptsLeft)} label={attemptsLeft === 1 ? 'try left' : 'tries left'} />
+      </Row>
 
       {blocked ? (
         <Banner
@@ -377,9 +370,9 @@ export default function TestScreen() {
 
       <Card style={{ gap: spacing.md }}>
         <Txt variant="h3">Before you start</Txt>
-        <Rule icon="timer-outline" text={a.durationMinutes ? `You get ${a.durationMinutes} minutes. The timer starts when you tap Start and keeps running if you leave.` : 'There is no time limit.'} />
+        <Rule icon="timer-outline" text={a.durationMinutes ? `You get ${a.durationMinutes} minutes. The timer starts when you start the test, and it keeps running if you leave.` : 'There is no time limit.'} />
         <Rule icon="cloud-upload-outline" text="Your answers are saved while you write and handed in automatically when time runs out." />
-        {a.maxAttempts ? <Rule icon="repeat-outline" text={`${attemptsLeft} of ${plural(a.maxAttempts, 'attempt')} left.`} /> : <Rule icon="repeat-outline" text="You can retake this test." />}
+        {a.maxAttempts ? null : <Rule icon="repeat-outline" text="You can take this test as often as you like." />}
         {a.proctoringEnabled ? (
           <Rule
             icon="eye-outline"
@@ -406,12 +399,12 @@ export default function TestScreen() {
                   tone={s.status === 'graded' ? 'success' : s.status === 'in_progress' ? 'info' : 'neutral'}
                   title={`Attempt ${s.attemptNumber}`}
                   subtitle={[
-                    s.status === 'in_progress' ? 'In progress' : `Submitted ${dateTime(s.submittedAt)}`,
+                    s.status === 'in_progress' ? 'Still running' : `Handed in ${dateTime(s.submittedAt)}`,
                     a.proctoringEnabled ? plural(s.violationCount, 'warning') : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
-                  right={s.status === 'graded' ? <Badge label={`${s.marksObtained}/${a.totalMarks}`} tone="success" /> : null}
+                  right={s.status === 'graded' ? <Mark marks={s.marksObtained} total={a.totalMarks} /> : null}
                 />
               </Card>
               <GradeCard submission={s} />
@@ -427,10 +420,40 @@ function Rule({ icon, text, danger }: { icon: React.ComponentProps<typeof Ionico
   const { colors } = useTheme();
   return (
     <Row gap={spacing.md} style={{ alignItems: 'flex-start' }}>
-      <View style={{ width: 28, height: 28, borderRadius: radius.sm, backgroundColor: danger ? colors.dangerSoft : colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icon} size={16} color={danger ? colors.danger : colors.textMuted} />
-      </View>
+      <Ionicons name={icon} size={22} color={danger ? colors.danger : colors.primary} />
       <Txt style={{ flex: 1 }}>{text}</Txt>
     </Row>
+  );
+}
+
+function Fact({ value, label }: { value: string; label: string }) {
+  return (
+    <Card style={{ flex: 1, paddingVertical: 14, gap: 0 }}>
+      <Txt variant="title">{value}</Txt>
+      <Txt variant="small" muted>
+        {label}
+      </Txt>
+    </Card>
+  );
+}
+
+/** Ten dots, one filled for every warning: how close it is to failing shows without counting. */
+function Warnings({ count, low }: { count: number; low: boolean }) {
+  const { colors } = useTheme();
+  const text = low ? colors.danger : colors.onHeroMuted;
+  return (
+    <View accessible accessibilityLabel={`${count} of ${FAIL_THRESHOLD} warnings`} style={{ alignItems: 'flex-end', gap: 7, paddingBottom: 8 }}>
+      <Txt variant="caption" color={text}>
+        {count ? `${plural(count, 'warning')} of ${FAIL_THRESHOLD}` : 'No warnings'}
+      </Txt>
+      <Row gap={4}>
+        {Array.from({ length: FAIL_THRESHOLD }, (_, i) => (
+          <View
+            key={i}
+            style={{ width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: i < count ? '#FF6B80' : text, backgroundColor: i < count ? '#FF6B80' : 'transparent' }}
+          />
+        ))}
+      </Row>
+    </View>
   );
 }

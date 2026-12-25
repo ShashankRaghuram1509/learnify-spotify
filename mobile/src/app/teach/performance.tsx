@@ -84,13 +84,12 @@ export default function PerformanceScreen() {
       }}
     >
       <Row gap={spacing.md} wrap>
-        <StatTile label="Students" value={String(students.data.length)} icon="people-outline" tone="info" />
-        <StatTile label="Avg. progress" value={`${averageProgress}%`} icon="trending-up-outline" />
+        <StatTile label="Students" value={String(students.data.length)} icon="people-outline" />
+        <StatTile label="Average progress" value={`${averageProgress}%`} icon="trending-up-outline" />
         <StatTile
-          label="Avg. grade"
+          label="Average grade"
           value={graded.length ? `${Math.round(graded.reduce((a, b) => a + b, 0) / graded.length)}%` : '–'}
           icon="school-outline"
-          tone="premium"
         />
       </Row>
       {people.length ? (

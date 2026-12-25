@@ -2,13 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LessonRow, lessonIcon } from '@/components/course';
 import { Markdown } from '@/components/Markdown';
 import {
-  Badge,
   Banner,
   Button,
   Card,
@@ -27,6 +26,7 @@ import { hasMentoring, useAuth, useUser } from '@/lib/auth';
 import { useToast } from '@/lib/feedback';
 import { openUrl } from '@/lib/files';
 import { dueLabel, duration } from '@/lib/format';
+import { useContentWidth } from '@/lib/layout';
 import { keys, useAssistantStatus, useCourseAssignments, useCourseContent, useEnrollment } from '@/lib/queries';
 import type { EnrollmentDetail, LessonContent } from '@/lib/types';
 import { radius, spacing, useTheme } from '@/theme';
@@ -40,8 +40,7 @@ export default function LearnScreen() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const wide = width >= 960;
+  const wide = useContentWidth() >= 860;
   const student = role === 'student';
 
   const content = useCourseContent(id);
@@ -102,13 +101,17 @@ export default function LearnScreen() {
 
   const viewer = current ? (
     <View style={{ gap: spacing.lg }}>
-      <LessonViewer lesson={current} onWatchedMinute={reportMinute} onExpired={() => content.refetch()} />
+      <LessonViewer lesson={current} wide={wide} onWatchedMinute={reportMinute} onExpired={() => content.refetch()} />
       <View style={{ paddingHorizontal: wide ? 0 : spacing.lg, gap: spacing.md }}>
-        <Row gap={spacing.sm}>
-          <Badge label={`Lesson ${index + 1} of ${lessons.length}`} />
-          {current.durationMinutes ? <Badge label={duration(current.durationMinutes)} tone="info" /> : null}
-        </Row>
-        <Txt variant="title">{current.title}</Txt>
+        <View style={{ gap: 2 }}>
+          <Txt variant="title" accessibilityRole="header">
+            {current.title}
+          </Txt>
+          <Txt muted>
+            Lesson {index + 1} of {lessons.length}
+            {current.durationMinutes ? `, ${duration(current.durationMinutes)}` : ''}
+          </Txt>
+        </View>
         {student || assistant.data?.available ? (
           <Row gap={spacing.sm} wrap>
             {assistant.data?.available ? (
@@ -136,20 +139,21 @@ export default function LearnScreen() {
           </Row>
         ) : null}
         {student ? (
-          <Row gap={spacing.md}>
+          <Row gap={spacing.md} style={{ maxWidth: 460 }}>
             <Button
               title={done.has(current.id) ? 'Completed' : 'Mark as complete'}
               icon={done.has(current.id) ? 'checkmark-circle' : 'checkmark-circle-outline'}
               variant={done.has(current.id) ? 'secondary' : 'primary'}
               loading={toggle.isPending}
               onPress={() => toggle.mutate(current)}
+              size="lg"
               style={{ flex: 1 }}
             />
-            {next ? <Button title="Next" icon="arrow-forward" variant="outline" onPress={() => setSelected(next.id)} /> : null}
+            {next ? <Button title="Next" icon="arrow-forward" variant="outline" size="lg" onPress={() => setSelected(next.id)} /> : null}
           </Row>
         ) : (
           <Txt variant="small" muted>
-            Preview mode — progress is tracked for students only.
+            This is a preview. Progress is counted for students only.
           </Txt>
         )}
       </View>
@@ -161,19 +165,19 @@ export default function LearnScreen() {
   const sidebar = (
     <View style={{ gap: spacing.lg, paddingHorizontal: wide ? 0 : spacing.lg }}>
       {justCompleted ? (
-        <Banner tone="premium" icon="ribbon" title="Course complete — well done!" message={`Certificate ${justCompleted} is ready.`}>
+        <Banner tone="premium" icon="ribbon" title="Course finished. Well done!" message={`Certificate ${justCompleted} is ready.`}>
           <Button title="View certificate" variant="outline" size="sm" onPress={() => router.push('/certificates')} />
         </Banner>
       ) : null}
       {e ? (
         <Card>
           <Row style={{ justifyContent: 'space-between', marginBottom: spacing.sm }}>
-            <Txt variant="bodyStrong">Your progress</Txt>
-            <Txt variant="bodyStrong" color={colors.primary}>
-              {e.combinedProgress}%
+            <Txt variant="h3">Your progress</Txt>
+            <Txt variant="h2" style={{ fontVariant: ['tabular-nums'] }}>
+              {Math.round(e.combinedProgress)}%
             </Txt>
           </Row>
-          <ProgressBar value={e.combinedProgress} height={8} />
+          <ProgressBar value={e.combinedProgress} height={14} />
           <Txt variant="small" muted style={{ marginTop: spacing.sm }}>
             {done.size} of {lessons.length} lessons
             {e.testProgressBonus ? ` · +${e.testProgressBonus}% from tests` : ''}
@@ -182,16 +186,12 @@ export default function LearnScreen() {
         </Card>
       ) : null}
 
-      <SectionHeader title="Curriculum" />
-      {data.modules.map((m, mi) => (
-        <Card key={m.id} padded={false}>
-          <View style={{ padding: spacing.md, paddingBottom: 4 }}>
-            <Txt variant="caption" muted>
-              Module {mi + 1}
+      <Card padded={false} style={{ paddingVertical: 6 }}>
+        {data.modules.map((m) => (
+          <View key={m.id} style={{ paddingHorizontal: 6, paddingBottom: spacing.sm }}>
+            <Txt variant="h3" style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 6 }}>
+              {m.title}
             </Txt>
-            <Txt variant="bodyStrong">{m.title}</Txt>
-          </View>
-          <View style={{ padding: 4 }}>
             {m.lessons.map((l) => (
               <LessonRow
                 key={l.id}
@@ -204,12 +204,12 @@ export default function LearnScreen() {
               />
             ))}
           </View>
-        </Card>
-      ))}
+        ))}
+      </Card>
 
       {data.resources.length ? (
         <>
-          <SectionHeader title="Resources" />
+          <SectionHeader title="Files and links" />
           <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
             {data.resources.map((r) => (
               <ListRow
@@ -227,15 +227,14 @@ export default function LearnScreen() {
 
       {assignments.data?.length ? (
         <>
-          <SectionHeader title="Assignments & tests" />
+          <SectionHeader title="Assignments and tests" />
           <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
             {assignments.data.map((a) => (
               <ListRow
                 key={a.id}
-                icon={a.type === 'test' ? 'timer-outline' : 'document-text-outline'}
-                tone={a.type === 'test' ? 'info' : 'success'}
+                icon={a.type === 'test' ? 'timer-outline' : 'create-outline'}
                 title={a.title}
-                subtitle={dueLabel(a.dueDate)?.text ?? (a.type === 'test' ? `${a.durationMinutes ?? '–'} min test` : 'No deadline')}
+                subtitle={dueLabel(a.dueDate)?.text ?? (a.type === 'test' ? (a.durationMinutes ? `${a.durationMinutes} minutes` : 'No time limit') : 'No deadline')}
                 onPress={() => router.push(a.type === 'test' ? `/test/${a.id}` : `/assignment/${a.id}`)}
               />
             ))}
@@ -274,21 +273,29 @@ export default function LearnScreen() {
 
 function LessonViewer({
   lesson,
+  wide,
   onWatchedMinute,
   onExpired,
 }: {
   lesson: LessonContent;
+  /** Beside the list of lessons: the page around it has its own margins. */
+  wide: boolean;
   onWatchedMinute: () => void;
   onExpired: () => Promise<unknown>;
 }) {
   const { colors } = useTheme();
+  const margins = { paddingHorizontal: wide ? 0 : spacing.lg, paddingTop: wide ? 0 : spacing.sm };
   if (lesson.contentType === 'video' && lesson.contentUrl) {
-    return <VideoPlayer key={lesson.id} uri={lesson.contentUrl} onWatchedMinute={onWatchedMinute} onExpired={onExpired} />;
+    return (
+      <View style={wide ? { borderRadius: radius.lg, overflow: 'hidden' } : null}>
+        <VideoPlayer key={lesson.id} uri={lesson.contentUrl} onWatchedMinute={onWatchedMinute} onExpired={onExpired} />
+      </View>
+    );
   }
   if (lesson.contentType === 'text') {
     return (
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
-        <Card>
+      <View style={margins}>
+        <Card style={{ padding: wide ? spacing.xxl : 20 }}>
           <Markdown text={lesson.contentText ?? 'This lesson is empty.'} />
         </Card>
       </View>
@@ -296,22 +303,20 @@ function LessonViewer({
   }
   const url = lesson.contentUrl;
   return (
-    <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
-      <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xxl }}>
-        <View style={{ width: 64, height: 64, borderRadius: radius.lg, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name={lessonIcon[lesson.contentType]} size={30} color={colors.primary} />
-        </View>
-        <Txt variant="h3" center>
-          {lesson.contentType === 'pdf' ? 'PDF document' : lesson.contentType === 'video' ? 'Video' : 'External resource'}
+    <View style={margins}>
+      <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: 48 }}>
+        <Ionicons name={lessonIcon[lesson.contentType]} size={44} color={colors.primary} />
+        <Txt variant="h2" center>
+          {lesson.contentType === 'pdf' ? 'This lesson is a PDF' : lesson.contentType === 'video' ? 'This lesson is a video' : 'This lesson is on another website'}
         </Txt>
         {url ? (
           <Button
-            title={lesson.contentType === 'pdf' ? 'Open PDF' : 'Open link'}
+            title={lesson.contentType === 'pdf' ? 'Open the PDF' : 'Open the link'}
             icon="open-outline"
             onPress={() => openUrl(url)}
           />
         ) : (
-          <Txt muted>This lesson has no content yet.</Txt>
+          <Txt muted>The instructor hasn’t added it yet.</Txt>
         )}
       </Card>
     </View>

@@ -1,4 +1,4 @@
-import type { CourseCard } from './types';
+import type { CourseCard, Role } from './types';
 
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const inrPrecise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 });
@@ -105,3 +105,6 @@ export function firstName(fullName: string | null | undefined): string {
 export function rating(value: number | null | undefined): string {
   return value == null ? 'New' : value.toFixed(1);
 }
+
+/** What people call the roles. */
+export const roleLabels: Record<Role, string> = { student: 'Student', teacher: 'Instructor', admin: 'Admin' };

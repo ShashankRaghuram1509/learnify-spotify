@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { Button, Field, Screen, Txt } from '@/components/ui';
+import { Button, column, Field, Screen, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useToast } from '@/lib/feedback';
 import { goBack } from '@/lib/navigation';
@@ -43,7 +43,7 @@ export default function NewInstructorScreen() {
   };
 
   return (
-    <Screen contentStyle={{ maxWidth: 480, width: '100%', alignSelf: 'center' }} footer={<Button title="Create instructor" size="lg" loading={busy} onPress={create} />}>
+    <Screen contentStyle={column(480)} footer={<Button title="Create instructor" size="lg" loading={busy} onPress={create} />}>
       <Txt muted>Instructors can create and sell courses, set assignments and tests, and grade students. Share the password with them privately.</Txt>
       <Field label="Full name" value={fullName} onChangeText={setFullName} error={errors.fullName} autoComplete="off" />
       <Field label="Email" value={email} onChangeText={setEmail} error={errors.email} autoCapitalize="none" keyboardType="email-address" autoComplete="off" />

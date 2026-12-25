@@ -1,91 +1,173 @@
-import { useMemo } from 'react';
-import { type TextStyle, useColorScheme } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
+import { Appearance, Platform, type TextStyle, useColorScheme } from 'react-native';
 
-/** Colors follow the original web app: green primary (hsl 142 71% 36% / 45% in dark) on neutral greys. */
+/**
+ * The palette is a student's pencil case: every colour is a pen with one job.
+ *
+ * - primary: blue ink. What you can do: buttons, links, open work.
+ * - highlight: the highlighter. Marks your place, in the app and in a course. Nothing else is yellow.
+ * - danger: the red pen. Missed deadlines, errors, and the marks a teacher gives.
+ * - success: the green tick. Finished, passed, paid.
+ *
+ * Every text and background pair used together has a contrast of at least 4.5:1.
+ */
 const light = {
-  background: '#F4F6F5',
+  background: '#EDF0F8',
   surface: '#FFFFFF',
-  surfaceMuted: '#EEF2EF',
-  text: '#1C211E',
-  textMuted: '#66706A',
-  border: '#DFE4E1',
-  primary: '#1B9D4A',
-  primaryPressed: '#168A40',
+  surfaceMuted: '#E4E9F5',
+  text: '#12183A',
+  textMuted: '#545D80',
+  border: '#D3DAEA',
+  primary: '#1B3FD6',
+  primaryPressed: '#1532B0',
   onPrimary: '#FFFFFF',
-  primarySoft: '#E3F3E9',
-  danger: '#D93636',
-  dangerSoft: '#FCEBEB',
-  warning: '#A86B12',
-  warningSoft: '#FBF1DD',
-  info: '#2563EB',
-  infoSoft: '#E7EEFD',
-  premium: '#9A6A00',
-  premiumSoft: '#FBF1D4',
-  overlay: 'rgba(12, 18, 14, 0.45)',
+  primarySoft: '#E0E7FD',
+  highlight: '#FFE03D',
+  onHighlight: '#12183A',
+  success: '#0A7545',
+  successSoft: '#D8F3E4',
+  danger: '#C81E3A',
+  dangerSoft: '#FDE4E8',
+  warning: '#9C4409',
+  warningSoft: '#FFE9D8',
+  info: '#0A6578',
+  infoSoft: '#D8F0F5',
+  premium: '#6A2BB8',
+  premiumSoft: '#EFE5FC',
+  star: '#D99100',
+  /** The one dark block on a screen: what to do next. */
+  hero: '#12183A',
+  onHero: '#FFFFFF',
+  onHeroMuted: '#B4BDE0',
+  heroLine: 'rgba(180, 189, 224, 0.28)',
+  /** Ruled paper. */
+  rule: '#CBD7F3',
+  margin: '#F2A3B0',
+  overlay: 'rgba(18, 24, 58, 0.5)',
 };
 
 const dark: typeof light = {
-  background: '#111312',
-  surface: '#1B1E1C',
-  surfaceMuted: '#242826',
-  text: '#EEF1EF',
-  textMuted: '#9DA59F',
-  border: '#2E3330',
-  primary: '#21C45D',
-  primaryPressed: '#1CAD51',
-  onPrimary: '#06140B',
-  primarySoft: '#173522',
-  danger: '#F06A6A',
-  dangerSoft: '#3A1E1E',
-  warning: '#E8B653',
-  warningSoft: '#372C15',
-  info: '#86A8F7',
-  infoSoft: '#1B2640',
-  premium: '#E9C25A',
-  premiumSoft: '#352B12',
-  overlay: 'rgba(0, 0, 0, 0.6)',
+  background: '#0D1230',
+  surface: '#171E45',
+  surfaceMuted: '#222B5A',
+  text: '#EEF1FC',
+  textMuted: '#A6B0D4',
+  border: '#2D376A',
+  primary: '#9BB0FF',
+  primaryPressed: '#7F98F8',
+  onPrimary: '#0D1230',
+  primarySoft: '#28347A',
+  highlight: '#FFE03D',
+  onHighlight: '#12183A',
+  success: '#55D695',
+  successSoft: '#143F3A',
+  danger: '#FF8C9E',
+  dangerSoft: '#4A213D',
+  warning: '#FFB67A',
+  warningSoft: '#472D30',
+  info: '#6AD2E4',
+  infoSoft: '#163F56',
+  premium: '#CDA9FF',
+  premiumSoft: '#3A2A70',
+  star: '#FFC940',
+  hero: '#25318A',
+  onHero: '#FFFFFF',
+  onHeroMuted: '#C3CBF0',
+  heroLine: 'rgba(195, 203, 240, 0.28)',
+  rule: '#243064',
+  margin: '#7A3A5C',
+  overlay: 'rgba(5, 8, 24, 0.7)',
 };
 
 export type Palette = typeof light;
 
+/** For the few things that do not follow the theme: paper stays white, and a toast stands out in the other palette. */
+export const palettes = { light, dark };
+
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, lg: 18, xl: 26, pill: 999 } as const;
+
+/**
+ * Each weight is a font of its own, so styles name the font and never set fontWeight: Android would draw a second,
+ * artificial bold on top of it. The files are loaded in app/_layout.tsx.
+ */
+export const fonts = {
+  display: 'AnekLatin_800ExtraBold',
+  heading: 'AnekLatin_700Bold',
+  body: 'AlbertSans_400Regular',
+  italic: 'AlbertSans_400Regular_Italic',
+  medium: 'AlbertSans_500Medium',
+  strong: 'AlbertSans_600SemiBold',
+  bold: 'AlbertSans_700Bold',
+  /** The teacher's handwriting: marks only. */
+  pen: 'Kalam_700Bold',
+} as const;
 
 export const typography = {
-  display: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.4 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.2 },
-  h2: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
-  h3: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  body: { fontSize: 15, lineHeight: 22, fontWeight: '400' },
-  bodyStrong: { fontSize: 15, lineHeight: 22, fontWeight: '600' },
-  small: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  smallStrong: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
-  caption: { fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
+  display: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, letterSpacing: -0.6 },
+  title: { fontFamily: fonts.heading, fontSize: 26, lineHeight: 31, letterSpacing: -0.4 },
+  h2: { fontFamily: fonts.heading, fontSize: 21, lineHeight: 26, letterSpacing: -0.2 },
+  h3: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 23, letterSpacing: -0.1 },
+  body: { fontFamily: fonts.body, fontSize: 15.5, lineHeight: 23 },
+  bodyStrong: { fontFamily: fonts.strong, fontSize: 15.5, lineHeight: 22 },
+  small: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19 },
+  smallStrong: { fontFamily: fonts.strong, fontSize: 13.5, lineHeight: 19 },
+  caption: { fontFamily: fonts.strong, fontSize: 12.5, lineHeight: 16 },
 } satisfies Record<string, TextStyle>;
 
 export type TextVariant = keyof typeof typography;
 
-/** Pairs used for generated course covers, chosen by course id so a course always looks the same. */
-export const coverGradients: [string, string][] = [
-  ['#1B9D4A', '#0E5E2C'],
-  ['#2563EB', '#1E3A8A'],
-  ['#D9480F', '#862E09'],
-  ['#7C3AED', '#4C1D95'],
-  ['#0891B2', '#155E75'],
-  ['#C2185B', '#7B1040'],
-  ['#4D7C0F', '#2F4D09'],
-  ['#B45309', '#713305'],
-];
+/** Colours of exercise book covers. A course always gets the same one, chosen by its id. */
+export const coverColors = ['#2443C9', '#1F6B52', '#A63A29', '#6C2E6E', '#1B6F82', '#9A6B34', '#3E4A6B', '#B03A63'] as const;
 
-export function useTheme() {
-  const scheme = useColorScheme();
-  const isDark = scheme === 'dark';
-  return { colors: isDark ? dark : light, isDark };
+/** From this width the app has room for the sidebar, which then replaces the tab bar. */
+export const WIDE = 1000;
+
+// ---------- Light or dark ----------
+
+export type ThemeChoice = 'system' | 'light' | 'dark';
+
+const STORAGE_KEY = 'learnify.theme';
+const listeners = new Set<() => void>();
+let choice: ThemeChoice = 'system';
+
+function apply(next: ThemeChoice) {
+  choice = next;
+  // Date pickers, keyboards and system dialogs follow the app.
+  if (Platform.OS !== 'web') Appearance.setColorScheme(next === 'system' ? 'unspecified' : next);
+  listeners.forEach((notify) => notify());
 }
 
-/** Builds a StyleSheet-like object from the palette, rebuilt only when the color scheme changes. */
-export function useStyles<T>(factory: (colors: Palette) => T): T {
-  const { colors } = useTheme();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => factory(colors), [colors]);
+/** Reads the saved choice; called once while the splash screen is up. */
+export async function loadThemeChoice(): Promise<void> {
+  try {
+    const saved = await AsyncStorage.getItem(STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') apply(saved);
+  } catch {
+    // follow the system
+  }
+}
+
+export function setThemeChoice(next: ThemeChoice) {
+  apply(next);
+  AsyncStorage.setItem(STORAGE_KEY, next).catch(() => undefined);
+}
+
+export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore(
+    (notify) => {
+      listeners.add(notify);
+      return () => listeners.delete(notify);
+    },
+    () => choice,
+    () => choice,
+  );
+}
+
+export function useTheme() {
+  const system = useColorScheme();
+  const chosen = useThemeChoice();
+  const isDark = (chosen === 'system' ? system : chosen) === 'dark';
+  return { colors: isDark ? dark : light, isDark };
 }

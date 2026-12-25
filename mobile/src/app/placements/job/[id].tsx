@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Markdown } from '@/components/Markdown';
 import { applicationStatus, employmentLabels, levelLabels } from '@/components/placements';
-import { Avatar, Badge, Banner, Button, column, ErrorState, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
+import { Avatar, Badge, Banner, Button, Card, column, ErrorState, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { date, salary } from '@/lib/format';
 import { useJob, useRefreshOnFocus } from '@/lib/queries';
@@ -28,7 +28,7 @@ export default function JobScreen() {
         role !== 'student' ? undefined : applied ? (
           <Button title="See your application" size="lg" variant="outline" onPress={() => router.push(`/placements/application/${j.myApplicationId}`)} />
         ) : (
-          <Button title={j.open ? 'Apply' : 'Closed'} icon="paper-plane-outline" size="lg" disabled={!j.open} onPress={() => router.push(`/placements/apply/${j.id}`)} />
+          <Button title={j.open ? 'Apply' : 'Applications are closed'} icon="paper-plane-outline" size="lg" disabled={!j.open} onPress={() => router.push(`/placements/apply/${j.id}`)} />
         )
       }
     >
@@ -40,12 +40,13 @@ export default function JobScreen() {
           <Txt muted>{[j.companyName, j.location].filter(Boolean).join(' · ')}</Txt>
         </View>
       </Row>
-      <Row gap={spacing.sm} wrap>
-        <Badge label={employmentLabels[j.employmentType]} tone="info" />
-        <Badge label={levelLabels[j.experienceLevel]} />
-        {pay ? <Badge label={pay} tone="success" /> : null}
-        {j.applyBy ? <Badge label={`Apply by ${date(j.applyBy)}`} tone="warning" /> : null}
-      </Row>
+      <Card style={{ gap: 4 }}>
+        {pay ? <Txt variant="h2">{pay}</Txt> : null}
+        <Txt>
+          {employmentLabels[j.employmentType]}, {levelLabels[j.experienceLevel].toLowerCase()}
+        </Txt>
+        {j.applyBy ? <Txt muted>Apply by {date(j.applyBy)}</Txt> : null}
+      </Card>
       {applied && j.myStatus ? <Banner tone="info" icon="paper-plane-outline" title={`You applied: ${applicationStatus[j.myStatus].label.toLowerCase()}`} /> : null}
       {j.description ? (
         <View style={{ gap: spacing.sm }}>

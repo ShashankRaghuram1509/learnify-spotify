@@ -8,7 +8,7 @@ import { Avatar, Badge, Button, Chip, ChipScroller, EmptyState, ErrorState, Load
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { confirm, useToast } from '@/lib/feedback';
-import { date } from '@/lib/format';
+import { date, plural, roleLabels } from '@/lib/format';
 import { flatten, useAdminUsers } from '@/lib/queries';
 import type { Role, User } from '@/lib/types';
 import { radius, spacing, useTheme } from '@/theme';
@@ -48,7 +48,7 @@ export default function UsersScreen() {
     const has = user.roles.includes(r);
     const roles = has ? user.roles.filter((x) => x !== r) : [...user.roles, r];
     if (!roles.length) roles.push('student');
-    const label = r === 'teacher' ? 'instructor' : r;
+    const label = roleLabels[r].toLowerCase();
     if (await confirm(has ? `Remove ${label} role?` : `Make ${label}?`, `${user.fullName} (${user.email})`, 'Confirm')) {
       update.mutate({ user, roles });
     }
@@ -80,7 +80,7 @@ export default function UsersScreen() {
               ))}
             </ChipScroller>
             <Txt variant="small" muted>
-              {users.data?.pages[0]?.totalElements ?? 0} people
+              {plural(users.data?.pages[0]?.totalElements ?? 0, 'account')}
             </Txt>
           </View>
         }
@@ -88,7 +88,7 @@ export default function UsersScreen() {
           const open = openId === user.id;
           const self = user.id === me.id;
           return (
-            <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' }}>
+            <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden' }}>
               <Pressable
                 onPress={() => setOpenId(open ? null : user.id)}
                 accessibilityRole="button"
@@ -105,9 +105,9 @@ export default function UsersScreen() {
                   </Txt>
                   <Row gap={6} wrap>
                     {user.roles.map((r) => (
-                      <Badge key={r} label={r === 'teacher' ? 'instructor' : r} tone={r === 'admin' ? 'danger' : r === 'teacher' ? 'info' : 'neutral'} />
+                      <Badge key={r} label={roleLabels[r]} tone={r === 'student' ? 'neutral' : 'primary'} />
                     ))}
-                    {!user.enabled ? <Badge label="disabled" tone="warning" /> : null}
+                    {!user.enabled ? <Badge label="Disabled" tone="warning" /> : null}
                     {user.subscription.active ? <Badge label={user.subscription.tier ?? 'plan'} tone="premium" icon="diamond" /> : null}
                   </Row>
                 </View>

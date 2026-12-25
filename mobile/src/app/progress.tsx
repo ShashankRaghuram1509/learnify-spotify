@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { BarList } from '@/components/charts';
-import { Badge, Button, Card, column, EmptyState, ErrorState, ListRow, Loading, Row, Screen, SectionHeader, StatTile, Txt } from '@/components/ui';
+import { Mark } from '@/components/brand';
+import { Button, Card, column, EmptyState, ErrorState, ListRow, Loading, ProgressBar, Row, Screen, SectionHeader, StatTile, Txt } from '@/components/ui';
 import { date } from '@/lib/format';
 import { useMyEnrollments, useMyPerformance } from '@/lib/queries';
 import { spacing } from '@/theme';
@@ -28,26 +28,34 @@ export default function ProgressScreen() {
     >
       <Row gap={spacing.md} wrap>
         <StatTile label="Average progress" value={`${average}%`} icon="trending-up-outline" />
-        <StatTile label="Average grade" value={p.averagePercent == null ? '–' : `${Math.round(p.averagePercent)}%`} icon="school-outline" tone="premium" />
+        <StatTile label="Average grade" value={p.averagePercent == null ? '–' : `${Math.round(p.averagePercent)}%`} icon="school-outline" />
       </Row>
       <Row gap={spacing.md} wrap>
-        <StatTile label="Courses completed" value={`${completed} of ${list.length}`} icon="library-outline" tone="info" />
-        <StatTile label="Work handed in" value={String(p.submitted)} icon="checkmark-done-outline" tone="success" />
+        <StatTile label="Courses finished" value={`${completed} of ${list.length}`} icon="library-outline" />
+        <StatTile label="Work handed in" value={String(p.submitted)} icon="checkmark-done-outline" />
       </Row>
 
-      <SectionHeader title="Progress by course" />
+      <SectionHeader title="Your courses" />
       {list.length ? (
-        <Card>
-          <BarList
-            max={100}
-            items={list.map((e) => ({
-              key: e.id,
-              label: e.courseTitle ?? 'Course',
-              value: e.combinedProgress,
-              text: `${Math.round(e.combinedProgress)}%`,
-              detail: e.testProgressBonus ? `Includes ${e.testProgressBonus}% from tests` : undefined,
-            }))}
-          />
+        <Card style={{ gap: spacing.lg }}>
+          {list.map((e) => (
+            <View key={e.id} style={{ gap: 4 }}>
+              <Row style={{ justifyContent: 'space-between' }} gap={spacing.md}>
+                <Txt variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>
+                  {e.courseTitle ?? 'Course'}
+                </Txt>
+                <Txt variant="bodyStrong" style={{ fontVariant: ['tabular-nums'] }}>
+                  {Math.round(e.combinedProgress)}%
+                </Txt>
+              </Row>
+              <ProgressBar value={e.combinedProgress} />
+              {e.testProgressBonus ? (
+                <Txt variant="small" muted>
+                  {e.testProgressBonus}% of it came from tests
+                </Txt>
+              ) : null}
+            </View>
+          ))}
         </Card>
       ) : (
         <EmptyState icon="library-outline" title="No courses yet" action="Explore courses" onAction={() => router.push('/explore')} />
@@ -59,17 +67,16 @@ export default function ProgressScreen() {
           {p.grades.map((g) => (
             <ListRow
               key={`${g.assignmentId}-${g.gradedAt}`}
-              icon={g.type === 'test' ? 'timer-outline' : 'document-text-outline'}
-              tone={g.type === 'test' ? 'info' : 'success'}
+              icon={g.type === 'test' ? 'timer-outline' : 'create-outline'}
               title={g.title}
               subtitle={[g.courseTitle, date(g.gradedAt)].filter(Boolean).join(' · ')}
-              right={<Badge label={`${g.marks}/${g.totalMarks}`} tone="success" />}
+              right={<Mark marks={g.marks} total={g.totalMarks} />}
               onPress={() => router.push(g.type === 'test' ? `/test/${g.assignmentId}` : `/assignment/${g.assignmentId}`)}
             />
           ))}
         </Card>
       ) : (
-        <Txt muted>Your grades appear here as soon as an instructor has marked your work.</Txt>
+        <Txt muted>Your marks show up here as soon as an instructor has graded your work.</Txt>
       )}
       <View>
         <Button title="My certificates" icon="ribbon-outline" variant="outline" onPress={() => router.push('/certificates')} />

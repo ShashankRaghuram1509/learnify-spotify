@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Markdown } from '@/components/Markdown';
 import { AttachmentButton, GradeCard } from '@/components/assessment';
-import { Badge, Banner, Button, Card, ErrorState, Field, Loading, ProgressBar, Row, Screen, SectionHeader, Txt } from '@/components/ui';
+import { Badge, Banner, Button, Card, column, ErrorState, Field, FileName, Loading, ProgressBar, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { loadDraft, removeDraft, saveDraft } from '@/lib/drafts';
@@ -66,7 +66,7 @@ export default function AssignmentScreen() {
         ...(file ? { fileKey: file.key } : removeFile ? { fileKey: '' } : {}),
       }),
     onSuccess: () => {
-      toast.success('Submitted');
+      toast.success('Handed in');
       setContent('');
       setLink('');
       removeDraft(draftId);
@@ -126,120 +126,116 @@ export default function AssignmentScreen() {
   const showForm = student && !graded && (!latest || editing) && !closed;
 
   return (
-    <>
-      <Stack.Screen options={{ title: a.title }} />
-      <Screen
-        contentStyle={{ maxWidth: 820, width: '100%', alignSelf: 'center' }}
-        refreshing={assignment.isRefetching}
-        onRefresh={() => {
-          assignment.refetch();
-          mine.refetch();
-        }}
-        footer={
-          showForm ? (
-            <Button title={latest ? 'Update submission' : 'Submit'} icon="send" size="lg" loading={submit.isPending} disabled={uploading !== null} onPress={send} />
-          ) : undefined
-        }
-      >
-        <View style={{ gap: spacing.sm }}>
-          <Row gap={spacing.sm} wrap>
-            <Badge label="Assignment" tone="success" icon="document-text-outline" />
-            <Badge label={`${a.totalMarks} marks`} />
-            {due ? <Badge label={due.text} tone={due.overdue ? 'danger' : 'info'} /> : <Badge label="No deadline" />}
-          </Row>
-          <Txt variant="title">{a.title}</Txt>
-          <Txt variant="small" muted>
-            {a.courseTitle}
-            {a.dueDate ? ` · due ${dateTime(a.dueDate)}` : ''}
-            {a.allowLateSubmission ? ' · late submissions accepted' : ''}
+    <Screen
+      contentStyle={column(820)}
+      refreshing={assignment.isRefetching}
+      onRefresh={() => {
+        assignment.refetch();
+        mine.refetch();
+      }}
+      footer={
+        showForm ? (
+          <Button title={latest ? 'Hand in the new version' : 'Hand in'} icon="send" size="lg" loading={submit.isPending} disabled={uploading !== null} onPress={send} />
+        ) : undefined
+      }
+    >
+      <View style={{ gap: spacing.sm }}>
+        <Txt variant="title" accessibilityRole="header">
+          {a.title}
+        </Txt>
+        <Txt muted>
+          {[a.courseTitle, `${a.totalMarks} marks`].filter(Boolean).join(', ')}
+        </Txt>
+        <Row gap={spacing.sm} wrap>
+          {due && !latest ? <Badge label={due.text} tone={due.overdue ? 'danger' : 'primary'} icon="time-outline" /> : null}
+          <Txt variant="small" muted style={{ flexShrink: 1 }}>
+            {a.dueDate ? `${dateTime(a.dueDate)}${a.allowLateSubmission ? ', late answers are accepted' : ''}` : 'No deadline'}
           </Txt>
-        </View>
+        </Row>
+      </View>
 
-        {a.description ? (
-          <Card>
-            <Markdown text={a.description} />
-          </Card>
-        ) : null}
-        <AttachmentButton assignment={a} />
+      {a.description ? (
+        <Card>
+          <Markdown text={a.description} />
+        </Card>
+      ) : null}
+      <AttachmentButton assignment={a} />
 
-        {!student ? (
-          <Button title="View submissions" icon="people-outline" onPress={() => router.push(`/teach/submissions/${a.id}`)} />
-        ) : null}
+      {!student ? (
+        <Button title="See the answers" icon="people-outline" onPress={() => router.push(`/teach/submissions/${a.id}`)} />
+      ) : null}
 
-        {latest ? (
-          <>
-            <SectionHeader title="Your submission" action={!graded && !editing && !closed ? 'Edit' : undefined} onAction={startEditing} />
-            <GradeCard submission={latest} />
-            {!editing ? (
-              <Card>
-                <Row gap={spacing.sm} style={{ marginBottom: spacing.sm }}>
-                  <Badge label={latest.status === 'graded' ? 'Graded' : 'Submitted'} tone={latest.status === 'graded' ? 'success' : 'info'} />
-                  {latest.late ? <Badge label="Late" tone="warning" /> : null}
-                  <Txt variant="small" muted>
-                    {dateTime(latest.submittedAt)}
-                  </Txt>
-                </Row>
-                {latest.content ? <Txt>{latest.content}</Txt> : null}
-                {latest.linkUrl ? (
-                  <Button title={latest.linkUrl} variant="ghost" size="sm" icon="link-outline" onPress={() => openUrl(latest.linkUrl!)} />
-                ) : null}
-                {latest.hasFile ? <Button title="Download your file" variant="ghost" size="sm" icon="download-outline" onPress={downloadMine} /> : null}
-              </Card>
-            ) : null}
-          </>
-        ) : null}
-
-        {student && closed && !latest ? (
-          <Banner tone="danger" icon="time-outline" title="The deadline has passed" message="This assignment doesn't accept late submissions." />
-        ) : null}
-
-        {showForm ? (
-          <>
-            <SectionHeader title={latest ? 'Update your answer' : 'Your answer'} />
-            <Field label="Answer" value={content} onChangeText={setContent} multiline placeholder="Write your answer here" />
-            <Field
-              label="Link (optional)"
-              value={link}
-              onChangeText={setLink}
-              autoCapitalize="none"
-              keyboardType="url"
-              placeholder="https://github.com/you/project"
-              error={linkError}
-            />
+      {latest ? (
+        <>
+          <SectionHeader title="Your answer" action={!graded && !editing && !closed ? 'Edit' : undefined} onAction={startEditing} />
+          <GradeCard submission={latest} />
+          {!editing ? (
             <Card>
-              <Txt variant="smallStrong">File (optional)</Txt>
-              {file ? (
-                <Row style={{ justifyContent: 'space-between', marginTop: spacing.sm }}>
-                  <Txt numberOfLines={1} style={{ flex: 1 }}>
-                    📎 {file.name}
-                  </Txt>
-                  <Button title="Remove" size="sm" variant="ghost" onPress={() => setFile(null)} />
-                </Row>
-              ) : latest?.hasFile && !removeFile ? (
-                <Row style={{ justifyContent: 'space-between', marginTop: spacing.sm }}>
-                  <Txt style={{ flex: 1 }}>📎 Your current file is attached</Txt>
-                  <Button title="Remove" size="sm" variant="ghost" onPress={() => setRemoveFile(true)} />
-                </Row>
+              <Row gap={spacing.sm} style={{ marginBottom: spacing.sm }}>
+                <Badge label={latest.status === 'graded' ? 'Graded' : 'Handed in'} tone="success" icon="checkmark" />
+                {latest.late ? <Badge label="Late" tone="warning" /> : null}
+                <Txt variant="small" muted>
+                  {dateTime(latest.submittedAt)}
+                </Txt>
+              </Row>
+              {latest.content ? <Txt>{latest.content}</Txt> : null}
+              {latest.linkUrl ? (
+                <Button title={latest.linkUrl} variant="ghost" size="sm" icon="link-outline" onPress={() => openUrl(latest.linkUrl!)} />
               ) : null}
-              <Button
-                title={file || (latest?.hasFile && !removeFile) ? 'Replace file' : 'Attach a file'}
-                icon="cloud-upload-outline"
-                variant="outline"
-                size="sm"
-                loading={uploading !== null}
-                onPress={attach}
-                style={{ marginTop: spacing.sm, alignSelf: 'flex-start' }}
-              />
-              {uploading ? (
-                <View style={{ marginTop: spacing.sm }}>
-                  <ProgressBar value={uploading} />
-                </View>
-              ) : null}
+              {latest.hasFile ? <Button title="Download your file" variant="ghost" size="sm" icon="download-outline" onPress={downloadMine} /> : null}
             </Card>
-            {editing ? <Button title="Cancel" variant="ghost" onPress={() => setEditing(false)} /> : null}
-          </>
-        ) : null}
-      </Screen>
-    </>
+          ) : null}
+        </>
+      ) : null}
+
+      {student && closed && !latest ? (
+        <Banner tone="danger" icon="time-outline" title="The deadline has passed" message="Late answers are not accepted for this assignment." />
+      ) : null}
+
+      {showForm ? (
+        <>
+          <SectionHeader title={latest ? 'Change your answer' : 'Your answer'} />
+          <Field label="Answer" value={content} onChangeText={setContent} multiline placeholder="Write your answer here" />
+          <Field
+            label="Link (optional)"
+            value={link}
+            onChangeText={setLink}
+            autoCapitalize="none"
+            keyboardType="url"
+            placeholder="https://github.com/you/project"
+            error={linkError}
+          />
+          <Card>
+            <Txt variant="smallStrong">File (optional)</Txt>
+            {file ? (
+              <Row style={{ justifyContent: 'space-between', marginTop: spacing.sm }}>
+                <FileName name={file.name} />
+                <Button title="Remove" size="sm" variant="ghost" onPress={() => setFile(null)} />
+              </Row>
+            ) : latest?.hasFile && !removeFile ? (
+              <Row style={{ justifyContent: 'space-between', marginTop: spacing.sm }}>
+                <FileName name="Your current file stays attached" />
+                <Button title="Remove" size="sm" variant="ghost" onPress={() => setRemoveFile(true)} />
+              </Row>
+            ) : null}
+            <Button
+              title={file || (latest?.hasFile && !removeFile) ? 'Choose another file' : 'Attach a file'}
+              icon="cloud-upload-outline"
+              variant="outline"
+              size="sm"
+              loading={uploading !== null}
+              onPress={attach}
+              style={{ marginTop: spacing.sm, alignSelf: 'flex-start' }}
+            />
+            {uploading ? (
+              <View style={{ marginTop: spacing.sm }}>
+                <ProgressBar value={uploading} />
+              </View>
+            ) : null}
+          </Card>
+          {editing ? <Button title="Cancel" variant="ghost" onPress={() => setEditing(false)} /> : null}
+        </>
+      ) : null}
+    </Screen>
   );
 }

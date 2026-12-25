@@ -4,7 +4,23 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { DateTimeField } from '@/components/DateTimeField';
-import { Button, Card, Chip, ErrorState, Field, Loading, ProgressBar, Row, Screen, Segmented, SwitchRow, Txt } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Chip,
+  column,
+  ErrorState,
+  Field,
+  FieldError,
+  FileName,
+  Loading,
+  ProgressBar,
+  Row,
+  Screen,
+  Segmented,
+  SwitchRow,
+  Txt,
+} from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { confirm, useToast } from '@/lib/feedback';
 import { pickAndUpload } from '@/lib/files';
@@ -179,7 +195,7 @@ function AssignmentForm({ assignment, initialCourse }: { assignment: Assignment 
 
   return (
     <Screen
-      contentStyle={{ maxWidth: 680, width: '100%', alignSelf: 'center' }}
+      contentStyle={column(680)}
       footer={<Button title={editing ? 'Save' : test ? 'Create test' : 'Create assignment'} size="lg" loading={busy} disabled={uploading !== null} onPress={save} />}
     >
       {!editing ? (
@@ -206,7 +222,7 @@ function AssignmentForm({ assignment, initialCourse }: { assignment: Assignment 
             ))}
           </Row>
         )}
-        {errors.courseId ? <Txt variant="small" color="#D93636">{errors.courseId}</Txt> : null}
+        {errors.courseId ? <FieldError text={errors.courseId} /> : null}
       </View>
 
       <Field label="Title" value={form.title} onChangeText={(v) => set('title', v)} error={errors.title} maxLength={200} />
@@ -253,9 +269,7 @@ function AssignmentForm({ assignment, initialCourse }: { assignment: Assignment 
         <Txt variant="smallStrong">{test ? 'External form (optional)' : 'Attachment (optional)'}</Txt>
         {fileName && fileKey !== null && !form.attachmentLink ? (
           <Row style={{ justifyContent: 'space-between' }}>
-            <Txt numberOfLines={1} style={{ flex: 1 }}>
-              📎 {fileName}
-            </Txt>
+            <FileName name={fileName} />
             <Button
               title="Remove"
               variant="ghost"
@@ -303,7 +317,7 @@ function AssignmentForm({ assignment, initialCourse }: { assignment: Assignment 
           </>
         ) : null}
         <SwitchRow
-          label="Accept late submissions"
+          label="Accept late answers"
           description="After the due date, marked as late"
           value={form.allowLateSubmission}
           onValueChange={(v) => set('allowLateSubmission', v)}

@@ -2,9 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 
+import { Bubble, Composer, ComposerBar } from '@/components/Composer';
 import { Markdown } from '@/components/Markdown';
 import { Banner, Button, Chip, column, EmptyState, ErrorState, IconButton, Loading, Row, Txt, useKeyboardSpace } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -12,7 +12,7 @@ import { confirm, useToast } from '@/lib/feedback';
 import { goBack } from '@/lib/navigation';
 import { keys, useAssistantConversation, useAssistantStatus } from '@/lib/queries';
 import type { AssistantConversationDetail, AssistantReply } from '@/lib/types';
-import { radius, spacing, typography, useTheme } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 const LESSON_IDEAS = ['Explain this lesson simply', 'Give me an example', 'Quiz me on this lesson'];
 
@@ -20,7 +20,6 @@ const LESSON_IDEAS = ['Explain this lesson simply', 'Give me an example', 'Quiz 
 export default function AssistantChatScreen() {
   const params = useLocalSearchParams<{ id: string; courseId?: string; lessonId?: string; lesson?: string }>();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const keyboard = useKeyboardSpace();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -91,7 +90,7 @@ export default function AssistantChatScreen() {
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
-        contentContainerStyle={[{ padding: spacing.lg, gap: spacing.lg }, column(820)]}
+        contentContainerStyle={[{ padding: spacing.lg, gap: 20 }, column(820)]}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => messages.length && scroll.current?.scrollToEnd({ animated: true })}
       >
@@ -107,7 +106,7 @@ export default function AssistantChatScreen() {
           </Row>
         ) : null}
         {!messages.length && !ask.isPending ? (
-          <EmptyState icon="sparkles-outline" title="How can I help?" message="AI can make mistakes. Check important answers with your lessons or instructor." />
+          <EmptyState icon="sparkles-outline" title="What would you like to understand?" message="AI can make mistakes. Check important answers with your lessons or instructor." />
         ) : null}
         {!messages.length && !ask.isPending && lesson && included ? (
           <Row gap={spacing.sm} wrap style={{ justifyContent: 'center' }}>
@@ -135,60 +134,23 @@ export default function AssistantChatScreen() {
           </>
         ) : null}
       </ScrollView>
-      <View style={{ borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface, paddingBottom: keyboard ? 0 : insets.bottom }}>
-        <View style={[{ padding: spacing.md }, column(820)]}>
-          {included ? (
-            <Row gap={spacing.sm} style={{ alignItems: 'flex-end' }}>
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder="Ask a question"
-                placeholderTextColor={colors.textMuted}
-                accessibilityLabel="Question"
-                multiline
-                maxLength={4000}
-                style={[
-                  typography.body,
-                  {
-                    flex: 1,
-                    minHeight: 44,
-                    maxHeight: 130,
-                    color: colors.text,
-                    backgroundColor: colors.background,
-                    borderRadius: radius.lg,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: 10,
-                  },
-                ]}
-              />
-              <Pressable
-                onPress={() => send(text)}
-                disabled={!text.trim() || ask.isPending}
-                accessibilityRole="button"
-                accessibilityLabel="Ask"
-                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', opacity: text.trim() && !ask.isPending ? 1 : 0.4 }}
-              >
-                <Ionicons name="arrow-up" size={20} color={colors.onPrimary} />
-              </Pressable>
-            </Row>
-          ) : (
-            <Banner tone="premium" icon="diamond-outline" title="The AI assistant is part of the Premium plans">
-              <Button title="See plans" size="sm" onPress={() => router.push('/plans')} />
-            </Banner>
-          )}
-        </View>
-      </View>
+      <ComposerBar keyboard={keyboard}>
+        {included ? (
+          <Composer value={text} onChangeText={setText} onSend={() => send(text)} placeholder="Ask a question" label="Question" sendLabel="Ask" busy={ask.isPending} />
+        ) : (
+          <Banner tone="premium" icon="diamond-outline" title="The AI assistant is part of the Premium plans">
+            <Button title="See plans" size="sm" onPress={() => router.push('/plans')} style={{ alignSelf: 'flex-start' }} />
+          </Banner>
+        )}
+      </ComposerBar>
     </View>
   );
 }
 
 function Question({ text }: { text: string }) {
-  const { colors } = useTheme();
   return (
-    <View style={{ alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: colors.primarySoft, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }}>
-      <Txt selectable>{text}</Txt>
+    <View style={{ alignSelf: 'flex-end', maxWidth: '85%' }}>
+      <Bubble text={text} mine />
     </View>
   );
 }

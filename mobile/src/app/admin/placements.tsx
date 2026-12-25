@@ -67,8 +67,8 @@ function Applications() {
         <Stack gap={spacing.md}>
           <Row gap={spacing.md} wrap>
             <StatTile label="Open jobs" value={String(s?.openJobs ?? '–')} icon="briefcase-outline" />
-            <StatTile label="To review" value={String(s?.pending ?? '–')} icon="hourglass-outline" tone={s?.pending ? 'warning' : 'success'} />
-            <StatTile label="Selected" value={String(s?.selected ?? '–')} icon="trophy-outline" tone="premium" />
+            <StatTile label="To review" value={String(s?.pending ?? '–')} icon="hourglass-outline" tone={s?.pending ? 'warning' : 'primary'} />
+            <StatTile label="Selected" value={String(s?.selected ?? '–')} icon="trophy-outline" />
           </Row>
           <ChipScroller>
             <Chip label="All" selected={status === 'all'} onPress={() => setStatus('all')} />

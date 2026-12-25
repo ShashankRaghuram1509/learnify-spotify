@@ -31,8 +31,8 @@ export default function AdminPaymentsScreen() {
     <View style={{ gap: spacing.lg, paddingBottom: spacing.md }}>
       <Row gap={spacing.md} wrap>
         <StatTile label="Total revenue" value={money(summary.data?.totalRevenue ?? 0)} icon="cash-outline" />
-        <StatTile label="Last 30 days" value={money(summary.data?.last30DaysRevenue ?? 0)} icon="trending-up-outline" tone="info" />
-        <StatTile label="Paid orders" value={String(summary.data?.completedPayments ?? 0)} icon="checkmark-done-outline" tone="premium" />
+        <StatTile label="Last 30 days" value={money(summary.data?.last30DaysRevenue ?? 0)} icon="trending-up-outline" />
+        <StatTile label="Paid orders" value={String(summary.data?.completedPayments ?? 0)} icon="checkmark-done-outline" />
       </Row>
       <ChipScroller>
         {FILTERS.map((f) => (

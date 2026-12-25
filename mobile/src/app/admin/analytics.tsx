@@ -70,8 +70,8 @@ export default function AnalyticsScreen() {
       {u ? (
         <>
           <Row gap={spacing.md} wrap>
-            <StatTile label="Students" value={String(u.students)} icon="school-outline" tone="premium" />
-            <StatTile label="Instructors" value={String(u.teachers)} icon="easel-outline" tone="info" />
+            <StatTile label="Students" value={String(u.students)} icon="school-outline" />
+            <StatTile label="Instructors" value={String(u.teachers)} icon="easel-outline" />
             <StatTile label="Active plans" value={String(Object.values(u.activePlans).reduce((x, y) => x + y, 0))} icon="diamond-outline" />
           </Row>
           <ColumnChart title="New accounts" points={fillDays(u.signupsPerDay.map((d) => ({ day: d.day, value: d.signups })), 30)} />
@@ -83,8 +83,8 @@ export default function AnalyticsScreen() {
         <>
           <Row gap={spacing.md} wrap>
             <StatTile label="Enrollments" value={String(e.enrollments)} icon="library-outline" />
-            <StatTile label="Completed" value={String(e.completions)} icon="ribbon-outline" tone="premium" />
-            <StatTile label="Avg. progress" value={`${Math.round(e.averageProgress)}%`} icon="trending-up-outline" tone="info" />
+            <StatTile label="Completed" value={String(e.completions)} icon="ribbon-outline" />
+            <StatTile label="Average progress" value={`${Math.round(e.averageProgress)}%`} icon="trending-up-outline" />
           </Row>
           <ColumnChart title="New enrollments" points={fillDays(e.perDay.map((d) => ({ day: d.day, value: d.enrollments })), days)} />
           {e.topCourses.length ? (
@@ -109,14 +109,14 @@ export default function AnalyticsScreen() {
       {c ? (
         <Row gap={spacing.md} wrap>
           <StatTile label={`Courses (${c.published} published)`} value={String(c.courses)} icon="book-outline" />
-          <StatTile label={plural(c.reviews, 'review')} value={c.reviews ? rating(c.averageRating) : '–'} icon="star-outline" tone="premium" />
+          <StatTile label={plural(c.reviews, 'review')} value={c.reviews ? rating(c.averageRating) : '–'} icon="star-outline" />
         </Row>
       ) : null}
       {a ? (
         <Row gap={spacing.md} wrap>
-          <StatTile label="Average grade" value={a.averagePercent == null ? '–' : `${Math.round(a.averagePercent)}%`} icon="school-outline" tone="info" />
-          <StatTile label="Waiting for a grade" value={String(a.waitingForGrade)} icon="create-outline" tone={a.waitingForGrade ? 'warning' : 'success'} />
-          <StatTile label="Locked out of a test" value={String(a.blockedStudents)} icon="lock-closed-outline" tone={a.blockedStudents ? 'danger' : 'success'} />
+          <StatTile label="Average grade" value={a.averagePercent == null ? '–' : `${Math.round(a.averagePercent)}%`} icon="school-outline" />
+          <StatTile label="Waiting for a grade" value={String(a.waitingForGrade)} icon="create-outline" tone={a.waitingForGrade ? 'warning' : 'primary'} />
+          <StatTile label="Locked out of a test" value={String(a.blockedStudents)} icon="lock-closed-outline" tone={a.blockedStudents ? 'danger' : 'primary'} />
         </Row>
       ) : null}
     </Screen>

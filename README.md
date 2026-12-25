@@ -75,6 +75,11 @@ page use the address in `PUBLIC_HOST`: set it in `.env.local` to your computer's
 **Emulators**: `npm run android` with an Android Studio emulator running, or `npm run ios` on a Mac. Set `PUBLIC_HOST`
 as above so uploads and downloads work.
 
+**The look** follows a student's pencil case, and each colour has one job: blue ink is what you can press, yellow
+highlighter is where you are, the red pen is a teacher's marks and missed deadlines, and green is done or paid. Courses
+are exercise books. The colours, fonts and sizes for light and dark are in `mobile/src/theme.ts`, and the shared pieces
+are in `mobile/src/components/`.
+
 If you run the services with Maven instead of Docker, user-service takes port 8081, which is also Expo's default:
 start Expo with `npx expo start --port 19000`.
 

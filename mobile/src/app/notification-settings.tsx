@@ -8,6 +8,7 @@ import { useToast } from '@/lib/feedback';
 import { type PushState, pushState, registerPush } from '@/lib/push';
 import { keys, useNotificationPreferences } from '@/lib/queries';
 import type { NotificationPreferences } from '@/lib/types';
+import { spacing } from '@/theme';
 
 export default function NotificationSettingsScreen() {
   const toast = useToast();
@@ -43,7 +44,7 @@ export default function NotificationSettingsScreen() {
   return (
     <Screen contentStyle={column(560)}>
       <Txt muted>Everything always appears under Notifications in the app. Choose what else you want.</Txt>
-      <Card>
+      <Card style={{ gap: spacing.md }}>
         <SwitchRow
           label="Notifications on my phone"
           description="Messages, grades, live sessions and payments"

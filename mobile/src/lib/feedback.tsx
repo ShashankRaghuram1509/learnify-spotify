@@ -3,7 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { Alert, Animated, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { radius, spacing, typography, useTheme } from '@/theme';
+import { palettes, radius, spacing, typography, useTheme } from '@/theme';
 
 import { errorMessage } from './api';
 
@@ -47,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 function ToastView({ toast, onDone }: { toast: Toast; onDone: () => void }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [opacity] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -59,7 +59,9 @@ function ToastView({ toast, onDone }: { toast: Toast; onDone: () => void }) {
     ]).start(({ finished }) => finished && onDone());
   }, [opacity, onDone, toast.tone]);
   const icon = toast.tone === 'success' ? 'checkmark-circle' : toast.tone === 'error' ? 'alert-circle' : 'information-circle';
-  const tint = toast.tone === 'success' ? colors.primary : toast.tone === 'error' ? colors.danger : colors.info;
+  // The toast stands on the text colour, which is dark in the light theme: its icon needs the other palette.
+  const other = isDark ? palettes.light : palettes.dark;
+  const tint = toast.tone === 'success' ? other.success : toast.tone === 'error' ? other.danger : other.info;
   return (
     <Animated.View
       pointerEvents="box-none"
@@ -155,7 +157,7 @@ function ConfirmDialog() {
     <Pressable
       onPress={() => close(yes)}
       accessibilityRole="button"
-      style={{ height: 42, paddingHorizontal: spacing.lg, borderRadius: radius.md, justifyContent: 'center', backgroundColor: bg }}
+      style={{ height: 46, paddingHorizontal: 20, borderRadius: radius.md, justifyContent: 'center', backgroundColor: bg }}
     >
       <Text style={[typography.bodyStrong, { color: fg }]}>{label}</Text>
     </Pressable>
@@ -166,17 +168,17 @@ function ConfirmDialog() {
         <View
           role="alertdialog"
           aria-label={question.title}
-          style={{ width: '100%', maxWidth: 420, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.xl, gap: spacing.md }}
+          style={{ width: '100%', maxWidth: 420, backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.xl, gap: spacing.sm }}
         >
           <Text style={[typography.h2, { color: colors.text }]}>{question.title}</Text>
           <Text style={[typography.body, { color: colors.textMuted }]}>{question.message}</Text>
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.sm }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.lg }}>
             {button('Cancel', false, colors.text, colors.surfaceMuted)}
             {button(
               question.confirmLabel,
               true,
               question.destructive ? '#FFFFFF' : colors.onPrimary,
-              question.destructive ? '#C92A2A' : colors.primary,
+              question.destructive ? '#C81E3A' : colors.primary,
             )}
           </View>
         </View>

@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 
 import { CourseCardView, EnrollmentRow } from '@/components/course';
-import { Button, EmptyState, ErrorState, IconButton, Loading, Row, Screen, SearchBox, Segmented, Txt, useSettled } from '@/components/ui';
+import { Button, column, EmptyState, ErrorState, Loading, Row, Screen, SearchBox, Segmented, Txt, useSettled } from '@/components/ui';
 import { plural } from '@/lib/format';
+import { useBookGrid } from '@/lib/layout';
 import { flatten, useAllCourses, useCourseStats, useMyEnrollments, useRefreshOnFocus, useTeaching } from '@/lib/queries';
 import { spacing, useTheme } from '@/theme';
 
@@ -15,7 +16,7 @@ export function StudentLearning() {
   const all = enrollments.data ?? [];
   const list = all.filter((e) => (tab === 'done' ? !!e.completedAt : !e.completedAt));
   return (
-    <Screen refreshing={enrollments.isRefetching} onRefresh={() => enrollments.refetch()} contentStyle={{ maxWidth: 820, width: '100%', alignSelf: 'center' }}>
+    <Screen refreshing={enrollments.isRefetching} onRefresh={() => enrollments.refetch()} contentStyle={column(820)}>
       <Segmented
         value={tab}
         onChange={setTab}
@@ -39,20 +40,15 @@ export function StudentLearning() {
           onAction={() => router.push('/explore')}
         />
       ) : (
-        <EmptyState icon="ribbon-outline" title="No completed courses yet" message="Finish a course to earn a certificate." />
+        <EmptyState icon="ribbon-outline" title="No finished courses yet" message="Finish every lesson of a course to earn its certificate." />
       )}
     </Screen>
   );
 }
 
-function useColumns() {
-  const { width } = useWindowDimensions();
-  return width >= 1100 ? 3 : width >= 720 ? 2 : 1;
-}
-
 export function TeacherCourses() {
   const teaching = useTeaching();
-  const columns = useColumns();
+  const { columns, gap, itemWidth } = useBookGrid();
   const ids = useMemo(() => (teaching.data ?? []).map((c) => c.id).sort(), [teaching.data]);
   const stats = useCourseStats(ids);
   useRefreshOnFocus(teaching.refetch);
@@ -64,21 +60,20 @@ export function TeacherCourses() {
         data={teaching.data ?? []}
         numColumns={columns}
         keyExtractor={(c) => c.id}
-        contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1200, width: '100%', alignSelf: 'center' }}
-        columnWrapperStyle={columns > 1 ? { gap: spacing.lg } : undefined}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl, rowGap: 28, maxWidth: 1200, width: '100%', alignSelf: 'center' }}
+        columnWrapperStyle={{ gap }}
         ListHeaderComponent={
-          <Button title="New course" icon="add" onPress={() => router.push('/teach/course-form')} />
+          <Button title="New course" icon="add" onPress={() => router.push('/teach/course-form')} style={{ alignSelf: columns > 2 ? 'flex-start' : 'stretch' }} />
         }
         renderItem={({ item }) => {
           const s = stats.data?.find((x) => x.courseId === item.id);
           return (
-            <View style={{ flex: 1 / columns, gap: 6 }}>
-              <CourseCardView
-                course={item}
-                status={item.published ? plural(s?.students ?? 0, 'student') : 'Unpublished'}
-                onPress={() => router.push(`/teach/course/${item.id}`)}
-              />
-            </View>
+            <CourseCardView
+              course={item}
+              width={itemWidth}
+              status={item.published ? plural(s?.students ?? 0, 'student') : 'Not published'}
+              onPress={() => router.push(`/teach/course/${item.id}`)}
+            />
           );
         }}
         refreshing={teaching.isRefetching}
@@ -99,7 +94,7 @@ export function TeacherCourses() {
 
 export function AdminCourses() {
   const { colors } = useTheme();
-  const columns = useColumns();
+  const { columns, gap, itemWidth } = useBookGrid();
   const [text, setText] = useState('');
   const courses = useAllCourses(useSettled(text));
   const list = flatten(courses.data?.pages);
@@ -110,27 +105,26 @@ export function AdminCourses() {
         data={list}
         numColumns={columns}
         keyExtractor={(c) => c.id}
-        contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1200, width: '100%', alignSelf: 'center' }}
-        columnWrapperStyle={columns > 1 ? { gap: spacing.lg } : undefined}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl, rowGap: 28, maxWidth: 1200, width: '100%', alignSelf: 'center' }}
+        columnWrapperStyle={{ gap }}
         ListHeaderComponent={
           <View style={{ gap: spacing.md }}>
             <SearchBox value={text} onChangeText={setText} placeholder="Search all courses" />
             <Row style={{ justifyContent: 'space-between' }}>
-              <Txt variant="small" muted>
-                {courses.data?.pages[0]?.totalElements ?? 0} courses, including unpublished
+              <Txt variant="small" muted style={{ flex: 1 }}>
+                {plural(courses.data?.pages[0]?.totalElements ?? 0, 'course')}, unpublished ones included
               </Txt>
-              <IconButton icon="add-circle-outline" label="New course" onPress={() => router.push('/teach/course-form')} color={colors.primary} />
+              <Button title="New course" icon="add" size="sm" onPress={() => router.push('/teach/course-form')} />
             </Row>
           </View>
         }
         renderItem={({ item }) => (
-          <View style={{ flex: 1 / columns }}>
-            <CourseCardView
-              course={item}
-              status={item.published ? 'Published' : 'Unpublished'}
-              onPress={() => router.push(`/teach/course/${item.id}`)}
-            />
-          </View>
+          <CourseCardView
+            course={item}
+            width={itemWidth}
+            status={item.published ? undefined : 'Not published'}
+            onPress={() => router.push(`/teach/course/${item.id}`)}
+          />
         )}
         onEndReached={() => courses.hasNextPage && !courses.isFetchingNextPage && courses.fetchNextPage()}
         onEndReachedThreshold={0.4}
@@ -141,7 +135,7 @@ export function AdminCourses() {
           ) : !courses.data ? (
             <ErrorState error={courses.error} onRetry={() => courses.refetch()} />
           ) : (
-            <EmptyState icon="library-outline" title="No courses" />
+            <EmptyState icon="library-outline" title="No courses found" />
           )}
         ListFooterComponent={courses.isFetchingNextPage ? <ActivityIndicator color={colors.primary} /> : undefined}
       />

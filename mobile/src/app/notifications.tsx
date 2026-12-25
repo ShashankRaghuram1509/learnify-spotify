@@ -63,7 +63,8 @@ export default function NotificationsScreen() {
         itemsOf={(p) => p.content}
         keyOf={(n) => n.id}
         renderItem={(n) => (
-          <Card onPress={() => open(n)} style={n.read ? undefined : { borderColor: colors.primary }}>
+          // What is new lies on top; what has been read sinks into the page.
+          <Card onPress={() => open(n)} style={n.read ? { backgroundColor: 'transparent', borderColor: 'transparent' } : undefined}>
             <Row gap={spacing.md} style={{ alignItems: 'flex-start' }}>
               <Icon name={iconFor(n)} size={22} color={n.read ? colors.textMuted : colors.primary} />
               <View style={{ flex: 1, gap: 2 }}>

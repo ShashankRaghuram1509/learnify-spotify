@@ -3,15 +3,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { CourseCover } from '@/components/course';
-import { Button, Card, Chip, ErrorState, Field, Loading, ProgressBar, Row, Screen, SwitchRow, Txt } from '@/components/ui';
+import { Book } from '@/components/course';
+import { Button, Card, Chip, column, ErrorState, Field, Loading, ProgressBar, Row, Screen, SwitchRow, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useToast } from '@/lib/feedback';
 import { pickAndUpload } from '@/lib/files';
 import { goBack } from '@/lib/navigation';
 import { keys, useCategories, useCourse } from '@/lib/queries';
 import type { CourseDetail, PresignedUpload } from '@/lib/types';
-import { radius, spacing } from '@/theme';
+import { spacing } from '@/theme';
 
 interface Form {
   title: string;
@@ -126,7 +126,7 @@ function CourseForm({ course }: { course: CourseDetail | undefined }) {
       queryClient.invalidateQueries({ queryKey: keys.teaching });
       queryClient.invalidateQueries({ queryKey: ['catalog'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
-      toast.success(editing ? 'Course saved' : 'Course created — now add lessons');
+      toast.success(editing ? 'Course saved' : 'Course created. Now add its lessons');
       if (editing) goBack(`/teach/course/${saved.id}`);
       else router.replace(`/teach/curriculum/${saved.id}`);
     } catch (error) {
@@ -139,7 +139,7 @@ function CourseForm({ course }: { course: CourseDetail | undefined }) {
 
   return (
     <Screen
-      contentStyle={{ maxWidth: 680, width: '100%', alignSelf: 'center' }}
+      contentStyle={column(680)}
       footer={<Button title={editing ? 'Save changes' : 'Create course'} size="lg" loading={busy} disabled={!!uploading} onPress={save} />}
     >
       <Field label="Title" value={form.title} onChangeText={(v) => set('title', v)} error={errors.title} placeholder="e.g. Data Analysis with Python" maxLength={200} />
@@ -153,15 +153,18 @@ function CourseForm({ course }: { course: CourseDetail | undefined }) {
       />
 
       <View style={{ gap: spacing.sm }}>
-        <Txt variant="smallStrong">Cover image</Txt>
-        <View style={{ borderRadius: radius.md, overflow: 'hidden' }}>
-          <CourseCover id={id ?? 'new'} title={form.title || 'New course'} thumbnailUrl={form.thumbnailUrl || null} height={140} />
-        </View>
-        <Row gap={spacing.sm}>
-          <Button title="Upload image" icon="image-outline" variant="outline" size="sm" loading={uploading === 'thumbnail'} onPress={() => upload('thumbnail')} />
-          {form.thumbnailUrl ? <Button title="Remove" variant="ghost" size="sm" onPress={() => set('thumbnailUrl', '')} /> : null}
+        <Txt variant="smallStrong">Cover</Txt>
+        <Row gap={20} style={{ alignItems: 'flex-start' }}>
+          <Book id={id ?? 'new'} title={form.title || 'New course'} width={136} thumbnailUrl={form.thumbnailUrl || null} />
+          <View style={{ flex: 1, gap: spacing.sm, alignItems: 'flex-start' }}>
+            <Txt variant="small" muted>
+              {form.thumbnailUrl ? 'Your picture fills the cover. The title stays on its label.' : 'Every course gets a cover of its own. You can put a picture on it.'}
+            </Txt>
+            <Button title={form.thumbnailUrl ? 'Choose another picture' : 'Upload a picture'} icon="image-outline" variant="outline" size="sm" loading={uploading === 'thumbnail'} onPress={() => upload('thumbnail')} />
+            {form.thumbnailUrl ? <Button title="Remove the picture" variant="ghost" size="sm" onPress={() => set('thumbnailUrl', '')} /> : null}
+          </View>
         </Row>
-        <Field value={form.thumbnailUrl} onChangeText={(v) => set('thumbnailUrl', v)} placeholder="…or paste an image URL" autoCapitalize="none" keyboardType="url" error={errors.thumbnailUrl} />
+        <Field value={form.thumbnailUrl} onChangeText={(v) => set('thumbnailUrl', v)} placeholder="Or paste the address of a picture" autoCapitalize="none" keyboardType="url" error={errors.thumbnailUrl} />
       </View>
 
       <View style={{ gap: spacing.sm }}>
@@ -170,7 +173,7 @@ function CourseForm({ course }: { course: CourseDetail | undefined }) {
           <Button title="Upload video" icon="videocam-outline" variant="outline" size="sm" loading={uploading === 'intro'} onPress={() => upload('intro')} />
         </Row>
         {uploading === 'intro' && percent ? <ProgressBar value={percent} /> : null}
-        <Field value={form.videoUrl} onChangeText={(v) => set('videoUrl', v)} placeholder="…or paste a video URL (.mp4)" autoCapitalize="none" keyboardType="url" error={errors.videoUrl} />
+        <Field value={form.videoUrl} onChangeText={(v) => set('videoUrl', v)} placeholder="Or paste the address of an .mp4 video" autoCapitalize="none" keyboardType="url" error={errors.videoUrl} />
       </View>
 
       <View style={{ gap: spacing.sm }}>
@@ -203,7 +206,7 @@ function CourseForm({ course }: { course: CourseDetail | undefined }) {
         ) : null}
         <SwitchRow
           label="Published"
-          description={form.published ? 'Listed in the catalog' : 'Hidden until you publish it'}
+          description={form.published ? 'Listed in the catalogue' : 'Hidden until you publish it'}
           value={form.published}
           onValueChange={(v) => set('published', v)}
         />
