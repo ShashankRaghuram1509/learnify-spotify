@@ -7,7 +7,7 @@ export const MAIL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 
 function setting(name) {
   if (process.env[name]) return process.env[name];
-  for (const file of ['../../.env', '../../.env.example']) {
+  for (const file of ['../../.env.local', '../../.env.example']) {
     try {
       const match = readFileSync(new URL(file, import.meta.url), 'utf8').match(new RegExp(`^${name}=(.*)$`, 'm'));
       if (match) return match[1].trim();

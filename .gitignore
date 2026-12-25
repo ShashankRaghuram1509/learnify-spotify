@@ -29,6 +29,7 @@ dist-ssr
 
 # Local settings for docker compose; may hold Razorpay keys (.env.example is the template)
 .env
+.env.local
 
 # Coverage
 coverage/

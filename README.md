@@ -15,7 +15,7 @@ This is a rebuild of the original Supabase web app as **Java Spring Boot microse
 | [`docker-compose.yml`](docker-compose.yml) | The whole backend on your machine: services, PostgreSQL, RabbitMQ, S3-compatible storage and a test mailbox |
 | [`infra/aws/`](infra/aws) | Terraform for AWS: ECS Fargate, RDS PostgreSQL, Amazon MQ, S3 and CloudFront |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the services, data, events and files fit together |
-| `src/`, `supabase/`, root `package.json` | The original Supabase web app. Nothing uses it any more; it is kept for reference until you delete it |
+| `src/`, `supabase/`, `.env`, root `package.json` | The original Supabase web app. Nothing uses it any more; it is kept for reference until you delete it |
 
 ## Run it on your machine
 
@@ -37,16 +37,24 @@ The login details for the RabbitMQ and storage consoles are in `docker-compose.y
 
 **Demo accounts** are created on first start: `student@learnify.test`, `teacher@learnify.test` and
 `admin@learnify.test`. They share the password set as `SEED_DEMO_PASSWORD` in [`.env.example`](.env.example).
-To change it, or any other local setting, copy `.env.example` to `.env`.
+
+**Local settings**: copy `.env.example` to `.env.local`, change what you need, and start the backend with:
+
+```powershell
+docker compose --env-file .env.local up -d
+```
+
+Git ignores `.env.local`, so keys are safe there. Never put keys in `.env`: that file belongs to the original web app
+and is committed.
 
 **Payments** run in simulated mode locally: the checkout page has a test button and no money moves. To try
-Razorpay's test mode, set `PAYMENTS_PROVIDER=razorpay` and your test keys in `.env`.
+Razorpay's test mode, set `PAYMENTS_PROVIDER=razorpay` and your test keys in `.env.local`.
 
 **The AI assistant** gives test answers locally and says so on screen. For real answers from Claude, set
-`AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `.env`; the API charges per question.
+`AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `.env.local`; the API charges per question.
 
 **Jobs from other boards** (Adzuna, and JSearch on RapidAPI) appear next to Learnify's own openings once their keys are
-in `.env`.
+in `.env.local`.
 
 ### The app
 
@@ -60,8 +68,8 @@ The web version opens at http://localhost:19006.
 
 **On a phone**: install Expo Go, run `npx expo start` in `mobile/` and scan the QR code. The phone and the computer
 must be on the same Wi-Fi. The app finds the API through the computer running Expo, but file links and the checkout
-page use the address in `PUBLIC_HOST`: set it in `.env` to your computer's LAN IP (see `ipconfig`), run
-`docker compose up -d` again, and allow ports 8080 and 9000 through Windows Firewall.
+page use the address in `PUBLIC_HOST`: set it in `.env.local` to your computer's LAN IP (see `ipconfig`), run
+`docker compose --env-file .env.local up -d`, and allow ports 8080 and 9000 through Windows Firewall.
 
 **Emulators**: `npm run android` with an Android Studio emulator running, or `npm run ios` on a Mac. Set `PUBLIC_HOST`
 as above so uploads and downloads work.
@@ -108,7 +116,7 @@ the app closed:
 1. Run `eas init` (step 3 above). Expo's push service needs the project id it writes into the app's configuration.
 2. **Android**: create a Firebase project, add an Android app with your package id, and upload its FCM V1 service
    account key with `eas credentials`. **iPhone**: `eas build` offers to create the push key for you.
-3. Start the backend with `PUSH_ENABLED=true` (in `.env`, or `push_enabled = true` in Terraform), and install a new
+3. Start the backend with `PUSH_ENABLED=true` (in `.env.local`, or `push_enabled = true` in Terraform), and install a new
    build. Expo Go on Android cannot receive push notifications.
 
 Builds whose API address starts with `http://` allow plain HTTP on the phone (see `mobile/app.config.ts`);
