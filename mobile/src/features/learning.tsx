@@ -1,13 +1,12 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, TextInput, useWindowDimensions, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, useWindowDimensions, View } from 'react-native';
 
 import { CourseCardView, EnrollmentRow } from '@/components/course';
-import { Button, EmptyState, ErrorState, IconButton, Loading, Row, Screen, Segmented, Txt } from '@/components/ui';
+import { Button, EmptyState, ErrorState, IconButton, Loading, Row, Screen, SearchBox, Segmented, Txt, useSettled } from '@/components/ui';
 import { plural } from '@/lib/format';
 import { flatten, useAllCourses, useCourseStats, useMyEnrollments, useRefreshOnFocus, useTeaching } from '@/lib/queries';
-import { radius, spacing, typography, useTheme } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 export function StudentLearning() {
   const enrollments = useMyEnrollments();
@@ -27,7 +26,7 @@ export function StudentLearning() {
       />
       {enrollments.isLoading ? (
         <Loading />
-      ) : enrollments.isError ? (
+      ) : !enrollments.data ? (
         <ErrorState error={enrollments.error} onRetry={() => enrollments.refetch()} />
       ) : list.length ? (
         list.map((e) => <EnrollmentRow key={e.id} enrollment={e} onPress={() => router.push(`/learn/${e.courseId}`)} />)
@@ -87,7 +86,7 @@ export function TeacherCourses() {
         ListEmptyComponent={
           teaching.isLoading ? (
             <Loading />
-          ) : teaching.isError ? (
+          ) : !teaching.data ? (
             <ErrorState error={teaching.error} onRetry={() => teaching.refetch()} />
           ) : (
             <EmptyState icon="easel-outline" title="No courses yet" message="Create a course, add lessons and publish it." />
@@ -102,12 +101,7 @@ export function AdminCourses() {
   const { colors } = useTheme();
   const columns = useColumns();
   const [text, setText] = useState('');
-  const [q, setQ] = useState('');
-  useEffect(() => {
-    const t = setTimeout(() => setQ(text), 300);
-    return () => clearTimeout(t);
-  }, [text]);
-  const courses = useAllCourses(q);
+  const courses = useAllCourses(useSettled(text));
   const list = flatten(courses.data?.pages);
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -120,20 +114,7 @@ export function AdminCourses() {
         columnWrapperStyle={columns > 1 ? { gap: spacing.lg } : undefined}
         ListHeaderComponent={
           <View style={{ gap: spacing.md }}>
-            <Row
-              gap={spacing.sm}
-              style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: spacing.md, height: 46 }}
-            >
-              <Ionicons name="search" size={18} color={colors.textMuted} />
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder="Search all courses"
-                placeholderTextColor={colors.textMuted}
-                style={[typography.body, { flex: 1, color: colors.text, height: '100%' }]}
-                accessibilityLabel="Search all courses"
-              />
-            </Row>
+            <SearchBox value={text} onChangeText={setText} placeholder="Search all courses" />
             <Row style={{ justifyContent: 'space-between' }}>
               <Txt variant="small" muted>
                 {courses.data?.pages[0]?.totalElements ?? 0} courses, including unpublished
@@ -155,7 +136,13 @@ export function AdminCourses() {
         onEndReachedThreshold={0.4}
         refreshing={courses.isRefetching && !courses.isFetchingNextPage}
         onRefresh={() => courses.refetch()}
-        ListEmptyComponent={courses.isLoading ? <Loading /> : <EmptyState icon="library-outline" title="No courses" />}
+        ListEmptyComponent={courses.isLoading ? (
+            <Loading />
+          ) : !courses.data ? (
+            <ErrorState error={courses.error} onRetry={() => courses.refetch()} />
+          ) : (
+            <EmptyState icon="library-outline" title="No courses" />
+          )}
         ListFooterComponent={courses.isFetchingNextPage ? <ActivityIndicator color={colors.primary} /> : undefined}
       />
     </View>

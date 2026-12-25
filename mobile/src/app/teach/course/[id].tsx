@@ -51,7 +51,7 @@ export default function ManageCourseScreen() {
   });
 
   if (course.isLoading) return <Loading />;
-  if (course.isError || !course.data) return <ErrorState error={course.error} onRetry={() => course.refetch()} />;
+  if (!course.data) return <ErrorState error={course.error} onRetry={() => course.refetch()} />;
   const c = course.data;
   const s = stats.data?.[0];
 

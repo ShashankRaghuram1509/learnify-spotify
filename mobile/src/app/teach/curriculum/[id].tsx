@@ -45,7 +45,7 @@ export default function CurriculumScreen() {
   };
 
   if (content.isLoading) return <Loading />;
-  if (content.isError || !content.data) return <ErrorState error={content.error} onRetry={() => content.refetch()} />;
+  if (!content.data) return <ErrorState error={content.error} onRetry={() => content.refetch()} />;
   const data = content.data;
   const lessons = data.modules.reduce((n, m) => n + m.lessons.length, 0);
   const minutes = data.modules.reduce((n, m) => n + m.lessons.reduce((x, l) => x + (l.durationMinutes ?? 0), 0), 0);

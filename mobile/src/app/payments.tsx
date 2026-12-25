@@ -1,4 +1,7 @@
+import { router } from 'expo-router';
 import { View } from 'react-native';
+
+import { paymentStatus } from '@/components/payment';
 
 import { Badge, Card, EmptyState, ErrorState, ListRow, Loading, Screen, Txt } from '@/components/ui';
 import { dateTime, money } from '@/lib/format';
@@ -8,7 +11,7 @@ import { spacing } from '@/theme';
 export default function PaymentsScreen() {
   const payments = useMyPayments();
   if (payments.isLoading) return <Loading />;
-  if (payments.isError) return <ErrorState error={payments.error} onRetry={() => payments.refetch()} />;
+  if (!payments.data) return <ErrorState error={payments.error} onRetry={() => payments.refetch()} />;
   const list = payments.data ?? [];
   return (
     <Screen refreshing={payments.isRefetching} onRefresh={() => payments.refetch()} contentStyle={{ maxWidth: 720, width: '100%', alignSelf: 'center' }}>
@@ -18,16 +21,16 @@ export default function PaymentsScreen() {
             <ListRow
               key={p.id}
               icon={p.planName ? 'diamond-outline' : 'book-outline'}
-              tone={p.status === 'completed' ? 'success' : p.status === 'failed' ? 'danger' : 'neutral'}
+              tone={paymentStatus[p.status].tone}
               title={p.description}
               subtitle={dateTime(p.completedAt ?? p.createdAt)}
-              chevron={false}
+              onPress={() => router.push({ pathname: '/payment-result', params: { paymentId: p.id } })}
               right={
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
                   <Txt variant="bodyStrong">{money(p.amount, p.currency)}</Txt>
                   <Badge
-                    label={p.status === 'completed' ? 'Paid' : p.status === 'failed' ? 'Cancelled' : 'Pending'}
-                    tone={p.status === 'completed' ? 'success' : p.status === 'failed' ? 'danger' : 'neutral'}
+                    label={paymentStatus[p.status].label}
+                    tone={paymentStatus[p.status].tone}
                   />
                 </View>
               }

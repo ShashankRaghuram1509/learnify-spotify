@@ -15,7 +15,7 @@ import { radius, spacing } from '@/theme';
 export default function CertificatesScreen() {
   const certificates = useCertificates();
   if (certificates.isLoading) return <Loading />;
-  if (certificates.isError) return <ErrorState error={certificates.error} onRetry={() => certificates.refetch()} />;
+  if (!certificates.data) return <ErrorState error={certificates.error} onRetry={() => certificates.refetch()} />;
   return (
     <Screen
       refreshing={certificates.isRefetching}

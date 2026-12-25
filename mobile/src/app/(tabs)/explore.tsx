@@ -102,7 +102,7 @@ export default function ExploreScreen() {
         ListEmptyComponent={
           catalog.isLoading ? (
             <Loading />
-          ) : catalog.isError ? (
+          ) : !catalog.data ? (
             <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
           ) : (
             <EmptyState icon="search-outline" title="No courses found" message="Try another search or filter." />

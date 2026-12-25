@@ -28,7 +28,7 @@ export default function StudentsScreen() {
   }, [students.data, q, sort]);
 
   if (students.isLoading) return <Loading />;
-  if (students.isError) return <ErrorState error={students.error} onRetry={() => students.refetch()} />;
+  if (!students.data) return <ErrorState error={students.error} onRetry={() => students.refetch()} />;
   const all = students.data ?? [];
   const completed = all.filter((s) => s.completedAt).length;
 

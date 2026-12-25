@@ -1,17 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 
-import { Avatar, Badge, Button, Chip, ChipScroller, EmptyState, ErrorState, Loading, Row, Txt } from '@/components/ui';
+import { Avatar, Badge, Button, Chip, ChipScroller, EmptyState, ErrorState, Loading, Row, SearchBox, Txt, useSettled } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { confirm, useToast } from '@/lib/feedback';
 import { date } from '@/lib/format';
 import { flatten, useAdminUsers } from '@/lib/queries';
 import type { Role, User } from '@/lib/types';
-import { radius, spacing, typography, useTheme } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 
 const ROLE_FILTERS = [
   { value: 'all', label: 'Everyone' },
@@ -26,16 +26,11 @@ export default function UsersScreen() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
-  const [q, setQ] = useState('');
+  const q = useSettled(text);
   const [role, setRole] = useState('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const users = useAdminUsers(q, role);
   const list = flatten(users.data?.pages);
-
-  useEffect(() => {
-    const t = setTimeout(() => setQ(text), 300);
-    return () => clearTimeout(t);
-  }, [text]);
 
   const update = useMutation({
     mutationFn: (change: { user: User; roles?: Role[]; enabled?: boolean }) =>
@@ -78,21 +73,7 @@ export default function UsersScreen() {
         ListHeaderComponent={
           <View style={{ gap: spacing.md, marginBottom: spacing.sm }}>
             <Button title="New instructor" icon="person-add-outline" onPress={() => router.push('/admin/new-instructor')} />
-            <Row
-              gap={spacing.sm}
-              style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: spacing.md, height: 46 }}
-            >
-              <Ionicons name="search" size={18} color={colors.textMuted} />
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder="Search by name or email"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="none"
-                style={[typography.body, { flex: 1, color: colors.text, height: '100%' }]}
-                accessibilityLabel="Search users"
-              />
-            </Row>
+            <SearchBox value={text} onChangeText={setText} placeholder="Search by name or email" />
             <ChipScroller>
               {ROLE_FILTERS.map((f) => (
                 <Chip key={f.value} label={f.label} selected={role === f.value} onPress={() => setRole(f.value)} />
@@ -113,7 +94,7 @@ export default function UsersScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, opacity: pressed ? 0.7 : 1 })}
               >
-                <Avatar name={user.fullName} size={40} />
+                <Avatar name={user.fullName} uri={user.avatarUrl} size={40} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Txt variant="bodyStrong" numberOfLines={1}>
                     {user.fullName}
@@ -174,7 +155,7 @@ export default function UsersScreen() {
         refreshing={users.isRefetching && !users.isFetchingNextPage}
         onRefresh={() => users.refetch()}
         ListEmptyComponent={
-          users.isLoading ? <Loading /> : users.isError ? <ErrorState error={users.error} onRetry={() => users.refetch()} /> : <EmptyState icon="people-outline" title="No one matches" />
+          users.isLoading ? <Loading /> : !users.data ? <ErrorState error={users.error} onRetry={() => users.refetch()} /> : <EmptyState icon="people-outline" title="No one matches" />
         }
         ListFooterComponent={users.isFetchingNextPage ? <ActivityIndicator color={colors.primary} /> : undefined}
       />

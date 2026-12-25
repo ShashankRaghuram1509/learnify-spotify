@@ -2,10 +2,10 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, type TextInputInstance, View } from 'react-native';
+import { ScrollView, type TextInputInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Banner, Button, Field, Row, Txt } from '@/components/ui';
+import { Banner, Button, Field, Row, Txt, useKeyboardSpace } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { radius, spacing, useTheme } from '@/theme';
@@ -14,6 +14,7 @@ export default function SignInScreen() {
   const { signIn } = useAuth();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardSpace();
   const passwordRef = useRef<TextInputInstance>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,7 +37,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboard }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         <LinearGradient
           colors={['#22B357', '#137A38']}
@@ -90,6 +91,12 @@ export default function SignInScreen() {
               onSubmitEditing={submit}
               placeholder="Your password"
             />
+            <Link
+              href={{ pathname: '/forgot-password', params: { email: email.trim() } }}
+              style={{ color: colors.primary, fontWeight: '600', fontSize: 14, alignSelf: 'flex-end' }}
+            >
+              Forgot your password?
+            </Link>
             <Button title="Sign in" onPress={submit} loading={busy} size="lg" />
             <Row style={{ justifyContent: 'center' }} gap={6}>
               <Txt muted>New to Learnify?</Txt>
@@ -97,9 +104,12 @@ export default function SignInScreen() {
                 Create an account
               </Link>
             </Row>
+            <Link href="/contact" style={{ color: colors.textMuted, fontSize: 14, textAlign: 'center' }}>
+              Need help? Write to us
+            </Link>
           </View>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }

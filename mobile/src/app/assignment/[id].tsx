@@ -1,15 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
 import { Markdown } from '@/components/Markdown';
 import { AttachmentButton, GradeCard } from '@/components/assessment';
-import { Badge, Banner, Button, Card, ErrorState, Field, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
+import { Badge, Banner, Button, Card, ErrorState, Field, Loading, ProgressBar, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { loadDraft, removeDraft, saveDraft } from '@/lib/drafts';
 import { useToast } from '@/lib/feedback';
-import { openUrl, pickAndUpload, type UploadedFile } from '@/lib/files';
+import { openFetchedUrl, openUrl, pickAndUpload, type UploadedFile } from '@/lib/files';
 import { dateTime, dueLabel } from '@/lib/format';
 import { keys, useAssignment, useMySubmissions } from '@/lib/queries';
 import type { PresignedUpload, Submission } from '@/lib/types';
@@ -29,8 +30,24 @@ export default function AssignmentScreen() {
   const [link, setLink] = useState('');
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [removeFile, setRemoveFile] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  // An answer in progress stays on this device until it is submitted.
+  const draftId = `assignment.${id}`;
+  useEffect(() => {
+    if (!student) return;
+    loadDraft<{ content: string; link: string }>(draftId).then((draft) => {
+      if (draft) {
+        setContent((current) => current || draft.content);
+        setLink((current) => current || draft.link);
+      }
+    });
+  }, [draftId, student]);
+  useEffect(() => {
+    if (student && (content || link)) saveDraft(draftId, { content, link });
+  }, [draftId, student, content, link]);
 
   const startEditing = () => {
     setContent(latest?.content ?? '');
@@ -44,12 +61,15 @@ export default function AssignmentScreen() {
     mutationFn: () =>
       api.post<Submission>(`/api/assignments/${id}/submit`, {
         content,
-        linkUrl: link,
+        linkUrl: link.trim(),
         // omitted = keep the attached file, '' = remove it
         ...(file ? { fileKey: file.key } : removeFile ? { fileKey: '' } : {}),
       }),
     onSuccess: () => {
       toast.success('Submitted');
+      setContent('');
+      setLink('');
+      removeDraft(draftId);
       setFile(null);
       setRemoveFile(false);
       setEditing(false);
@@ -60,10 +80,12 @@ export default function AssignmentScreen() {
   });
 
   const attach = async () => {
-    setUploading(true);
+    setUploading(0);
     try {
-      const uploaded = await pickAndUpload((f) =>
-        api.post<PresignedUpload>('/api/assignments/uploads', { ...f, kind: 'answer', assignmentId: id }),
+      const uploaded = await pickAndUpload(
+        (f) => api.post<PresignedUpload>('/api/assignments/uploads', { ...f, kind: 'answer', assignmentId: id }),
+        '*/*',
+        setUploading,
       );
       if (uploaded) {
         setFile(uploaded);
@@ -72,21 +94,31 @@ export default function AssignmentScreen() {
     } catch (error) {
       toast.error(error);
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
+  };
+
+  const send = () => {
+    if (link.trim() && !/^https?:\/\/\S+$/i.test(link.trim())) {
+      setLinkError('Links must start with https://');
+      return;
+    }
+    setLinkError(null);
+    submit.mutate();
   };
 
   const downloadMine = async () => {
     if (!latest) return;
     try {
-      await openUrl((await api.get<{ url: string }>(`/api/submissions/${latest.id}/file`)).url);
+      await openFetchedUrl(() => api.get<{ url: string }>(`/api/submissions/${latest.id}/file`));
     } catch (error) {
       toast.error(error);
     }
   };
 
   if (assignment.isLoading || (student && mine.isLoading)) return <Loading />;
-  if (assignment.isError || !assignment.data) return <ErrorState error={assignment.error} onRetry={() => assignment.refetch()} />;
+  if (!assignment.data) return <ErrorState error={assignment.error} onRetry={() => assignment.refetch()} />;
+  if (student && !mine.data) return <ErrorState error={mine.error} onRetry={() => mine.refetch()} />;
   const a = assignment.data;
   const due = dueLabel(a.dueDate);
   const closed = !!due?.overdue && !a.allowLateSubmission;
@@ -94,7 +126,7 @@ export default function AssignmentScreen() {
   const showForm = student && !graded && (!latest || editing) && !closed;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <>
       <Stack.Screen options={{ title: a.title }} />
       <Screen
         contentStyle={{ maxWidth: 820, width: '100%', alignSelf: 'center' }}
@@ -105,7 +137,7 @@ export default function AssignmentScreen() {
         }}
         footer={
           showForm ? (
-            <Button title={latest ? 'Update submission' : 'Submit'} icon="send" size="lg" loading={submit.isPending} disabled={uploading} onPress={() => submit.mutate()} />
+            <Button title={latest ? 'Update submission' : 'Submit'} icon="send" size="lg" loading={submit.isPending} disabled={uploading !== null} onPress={send} />
           ) : undefined
         }
       >
@@ -172,6 +204,7 @@ export default function AssignmentScreen() {
               autoCapitalize="none"
               keyboardType="url"
               placeholder="https://github.com/you/project"
+              error={linkError}
             />
             <Card>
               <Txt variant="smallStrong">File (optional)</Txt>
@@ -193,15 +226,20 @@ export default function AssignmentScreen() {
                 icon="cloud-upload-outline"
                 variant="outline"
                 size="sm"
-                loading={uploading}
+                loading={uploading !== null}
                 onPress={attach}
                 style={{ marginTop: spacing.sm, alignSelf: 'flex-start' }}
               />
+              {uploading ? (
+                <View style={{ marginTop: spacing.sm }}>
+                  <ProgressBar value={uploading} />
+                </View>
+              ) : null}
             </Card>
             {editing ? <Button title="Cancel" variant="ghost" onPress={() => setEditing(false)} /> : null}
           </>
         ) : null}
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }

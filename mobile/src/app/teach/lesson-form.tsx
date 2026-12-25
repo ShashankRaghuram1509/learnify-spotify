@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Button, Card, ErrorState, Field, Loading, Row, Screen, Segmented, Txt } from '@/components/ui';
+import { Button, Card, ErrorState, Field, Loading, ProgressBar, Row, Screen, Segmented, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { confirm, useToast } from '@/lib/feedback';
 import { pickAndUpload } from '@/lib/files';
@@ -57,7 +57,7 @@ function LessonForm({ courseId, moduleId, lesson }: { courseId: string; moduleId
   const [minutes, setMinutes] = useState(lesson?.durationMinutes ? String(lesson.durationMinutes) : '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState<number | null>(null);
 
   const apply = (updated: CourseContent) => {
     queryClient.setQueryData(keys.content(courseId), updated);
@@ -65,11 +65,12 @@ function LessonForm({ courseId, moduleId, lesson }: { courseId: string; moduleId
   };
 
   const upload = async () => {
-    setUploading(true);
+    setUploading(0);
     try {
       const file = await pickAndUpload(
         (f) => api.post<PresignedUpload>('/api/courses/uploads', { ...f, kind: 'lesson', courseId }),
         ACCEPT[type],
+        setUploading,
       );
       if (file) {
         setUrl(file.key);
@@ -78,7 +79,7 @@ function LessonForm({ courseId, moduleId, lesson }: { courseId: string; moduleId
     } catch (error) {
       toast.error(error);
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   };
 
@@ -107,8 +108,8 @@ function LessonForm({ courseId, moduleId, lesson }: { courseId: string; moduleId
       toast.success(lessonId ? 'Lesson saved' : 'Lesson added');
       goBack(`/teach/curriculum/${courseId}`);
     } catch (error) {
-      if (error instanceof ApiError && Object.keys(error.fieldErrors).length) setErrors(error.fieldErrors);
-      else toast.error(error);
+      if (error instanceof ApiError) setErrors(error.fieldErrors);
+      toast.error(error);
     } finally {
       setBusy(false);
     }
@@ -126,66 +127,65 @@ function LessonForm({ courseId, moduleId, lesson }: { courseId: string; moduleId
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen
-        contentStyle={{ maxWidth: 680, width: '100%', alignSelf: 'center' }}
-        footer={<Button title={lessonId ? 'Save lesson' : 'Add lesson'} size="lg" loading={busy} disabled={uploading} onPress={save} />}
-      >
-        <Field label="Title" value={title} onChangeText={setTitle} error={errors.title} maxLength={200} placeholder="e.g. Your first DataFrame" />
-        <View style={{ gap: spacing.sm }}>
-          <Txt variant="smallStrong">Type</Txt>
-          <Segmented options={TYPES} value={type} onChange={setType} />
-        </View>
+    <Screen
+      contentStyle={{ maxWidth: 680, width: '100%', alignSelf: 'center' }}
+      footer={<Button title={lessonId ? 'Save lesson' : 'Add lesson'} size="lg" loading={busy} disabled={uploading !== null} onPress={save} />}
+    >
+      <Field label="Title" value={title} onChangeText={setTitle} error={errors.title} maxLength={200} placeholder="e.g. Your first DataFrame" />
+      <View style={{ gap: spacing.sm }}>
+        <Txt variant="smallStrong">Type</Txt>
+        <Segmented options={TYPES} value={type} onChange={setType} />
+      </View>
 
-        {type === 'text' ? (
+      {type === 'text' ? (
+        <Field
+          label="Lesson text"
+          value={text}
+          onChangeText={setText}
+          multiline
+          style={{ minHeight: 260 }}
+          hint="Markdown: # headings, **bold**, - lists, ```code```"
+          error={errors.contentText}
+        />
+      ) : (
+        <Card style={{ gap: spacing.sm }}>
+          {type !== 'link' ? (
+            <>
+              <Txt variant="smallStrong">{type === 'video' ? 'Video file' : 'PDF file'}</Txt>
+              {fileName ? <Txt numberOfLines={1}>📎 {fileName}</Txt> : null}
+              <Row>
+                <Button
+                  title={fileName ? 'Replace file' : 'Upload file'}
+                  icon="cloud-upload-outline"
+                  variant="outline"
+                  size="sm"
+                  loading={uploading !== null}
+                  onPress={upload}
+                />
+              </Row>
+              {uploading ? <ProgressBar value={uploading} /> : null}
+              <Txt variant="small" muted>
+                Uploaded files are private: only enrolled students can open them.
+              </Txt>
+            </>
+          ) : null}
           <Field
-            label="Lesson text"
-            value={text}
-            onChangeText={setText}
-            multiline
-            style={{ minHeight: 260 }}
-            hint="Markdown: # headings, **bold**, - lists, ```code```"
-            error={errors.contentText}
+            label={type === 'link' ? 'Link' : 'Or paste a link'}
+            value={fileName ? '' : url}
+            onChangeText={(v) => {
+              setUrl(v);
+              setFileName(null);
+            }}
+            placeholder={type === 'video' ? 'https://…/lesson.mp4' : 'https://…'}
+            autoCapitalize="none"
+            keyboardType="url"
+            error={errors.contentUrl}
           />
-        ) : (
-          <Card style={{ gap: spacing.sm }}>
-            {type !== 'link' ? (
-              <>
-                <Txt variant="smallStrong">{type === 'video' ? 'Video file' : 'PDF file'}</Txt>
-                {fileName ? <Txt numberOfLines={1}>📎 {fileName}</Txt> : null}
-                <Row>
-                  <Button
-                    title={fileName ? 'Replace file' : 'Upload file'}
-                    icon="cloud-upload-outline"
-                    variant="outline"
-                    size="sm"
-                    loading={uploading}
-                    onPress={upload}
-                  />
-                </Row>
-                <Txt variant="small" muted>
-                  Uploaded files are private: only enrolled students can open them.
-                </Txt>
-              </>
-            ) : null}
-            <Field
-              label={type === 'link' ? 'Link' : 'Or paste a link'}
-              value={fileName ? '' : url}
-              onChangeText={(v) => {
-                setUrl(v);
-                setFileName(null);
-              }}
-              placeholder={type === 'video' ? 'https://…/lesson.mp4' : 'https://…'}
-              autoCapitalize="none"
-              keyboardType="url"
-              error={errors.contentUrl}
-            />
-          </Card>
-        )}
+        </Card>
+      )}
 
-        <Field label="Duration (minutes)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" placeholder="12" error={errors.durationMinutes} />
-        {lessonId ? <Button title="Delete lesson" variant="danger" icon="trash-outline" onPress={remove} /> : null}
-      </Screen>
-    </KeyboardAvoidingView>
+      <Field label="Duration (minutes)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" placeholder="12" error={errors.durationMinutes} />
+      {lessonId ? <Button title="Delete lesson" variant="danger" icon="trash-outline" onPress={remove} /> : null}
+    </Screen>
   );
 }

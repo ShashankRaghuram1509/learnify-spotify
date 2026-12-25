@@ -23,6 +23,8 @@ function resolveApiUrl(): string {
 
 export const API_URL = resolveApiUrl();
 
+const SERVER_PROBLEM = "Something went wrong at Learnify. Try again in a moment.";
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -74,6 +76,8 @@ let accessExpiresAt = 0;
 let refreshToken: string | null = null;
 let refreshing: Promise<AuthResponse | null> | null = null;
 let sessionListener: ((session: AuthResponse | null) => void) | null = null;
+/** Goes up on every sign-in and sign-out, so a refresh that was under way for the previous session is thrown away. */
+let sessionGeneration = 0;
 /** Server clock minus device clock, from the Date header; keeps test timers honest on badly set phones. */
 let clockOffsetMs = 0;
 
@@ -85,11 +89,18 @@ export function onSessionChange(listener: (session: AuthResponse | null) => void
   sessionListener = listener;
 }
 
-export async function storeSession(session: AuthResponse | null): Promise<void> {
+async function keepSession(session: AuthResponse | null): Promise<void> {
   accessToken = session?.accessToken ?? null;
   accessExpiresAt = session ? Date.now() + session.expiresIn * 1000 : 0;
   refreshToken = session?.refreshToken ?? null;
   await tokenStore.set(refreshToken);
+}
+
+/** Starts using a session after signing in or up; null ends the current one on this device. */
+export async function storeSession(session: AuthResponse | null): Promise<void> {
+  sessionGeneration++;
+  refreshing = null;
+  await keepSession(session);
 }
 
 /** Restores the saved session at start-up. Returns null when there is none or it has expired. */
@@ -101,11 +112,30 @@ export async function restoreSession(): Promise<AuthResponse | null> {
   return refreshSession();
 }
 
+/** Browser tabs share one refresh token, and each use replaces it, so only one tab may refresh at a time. */
+function onlyOneTab<T>(run: () => Promise<T>): Promise<T> {
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request('learnify.refresh', run) as Promise<T>;
+  }
+  return run();
+}
+
+function endSession(token: string) {
+  request('/api/auth/logout', { method: 'POST', body: { refreshToken: token }, auth: false }).catch(() => undefined);
+}
+
 function refreshSession(): Promise<AuthResponse | null> {
   if (!refreshing) {
-    const token = refreshToken;
-    refreshing = (async () => {
+    const generation = sessionGeneration;
+    const run = onlyOneTab(async () => {
+      // On the web another tab may have replaced the token, or signed out, since this tab last looked.
+      const token = Platform.OS === 'web' ? await tokenStore.get() : refreshToken;
+      if (generation !== sessionGeneration) {
+        return null;
+      }
       if (!token) {
+        await keepSession(null);
+        sessionListener?.(null);
         return null;
       }
       try {
@@ -114,21 +144,30 @@ function refreshSession(): Promise<AuthResponse | null> {
           body: { refreshToken: token },
           auth: false,
         });
-        await storeSession(session);
+        if (generation !== sessionGeneration) {
+          endSession(session.refreshToken); // signed out while this was under way
+          return null;
+        }
+        await keepSession(session);
         sessionListener?.(session);
         return session;
       } catch (error) {
-        // A network failure keeps the session for a retry; a rejected token ends it.
-        if (error instanceof ApiError && error.status > 0) {
-          await storeSession(null);
-          sessionListener?.(null);
+        // Only a rejected token ends the session; a network failure or a busy server keeps it for a retry.
+        if (error instanceof ApiError && [400, 401, 403].includes(error.status)) {
+          if (generation === sessionGeneration) {
+            await keepSession(null);
+            sessionListener?.(null);
+          }
           return null;
         }
         throw error;
-      } finally {
+      }
+    }).finally(() => {
+      if (refreshing === run) {
         refreshing = null;
       }
-    })();
+    });
+    refreshing = run;
   }
   return refreshing;
 }
@@ -149,7 +188,7 @@ export async function logout(): Promise<void> {
   const token = refreshToken;
   await storeSession(null);
   if (token) {
-    request('/api/auth/logout', { method: 'POST', body: { refreshToken: token }, auth: false }).catch(() => undefined);
+    endSession(token);
   }
 }
 
@@ -164,6 +203,8 @@ export interface RequestOptions {
   /** Send the access token (default true). */
   auth?: boolean;
   signal?: AbortSignal;
+  /** Gives up after this long; a phone that loses its network would otherwise wait forever. */
+  timeoutMs?: number;
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -181,7 +222,7 @@ function buildUrl(path: string, query?: Query): string {
 }
 
 async function request<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
-  const { method = 'GET', body, query, auth = true, signal } = options;
+  const { method = 'GET', body, query, auth = true, signal, timeoutMs = 30_000 } = options;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -193,18 +234,25 @@ async function request<T>(path: string, options: RequestOptions = {}, retried = 
     }
   }
   let response: Response;
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  signal?.addEventListener('abort', stop);
+  const timer = setTimeout(stop, timeoutMs);
   try {
     response = await fetch(buildUrl(path, query), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal,
+      signal: controller.signal,
     });
   } catch (error) {
-    if ((error as Error)?.name === 'AbortError') {
-      throw error;
+    if (signal?.aborted) {
+      throw error; // no longer wanted
     }
     throw new ApiError(0, "Can't reach Learnify. Check your connection and try again.");
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
   }
   const serverDate = response.headers.get('date');
   if (serverDate) {
@@ -221,12 +269,15 @@ async function request<T>(path: string, options: RequestOptions = {}, retried = 
     }
   }
   if (!response.ok) {
-    let message = response.statusText || `Request failed (${response.status})`;
+    let message = response.status >= 500 ? SERVER_PROBLEM : response.statusText || `Request failed (${response.status})`;
     let fieldErrors: Record<string, string> = {};
     try {
       const problem = await response.json();
-      message = problem.detail || problem.title || message;
-      fieldErrors = problem.errors ?? {};
+      message = problem.detail || (response.status < 500 && problem.title) || message;
+      fieldErrors = Object.fromEntries(
+        // "tags[2]" is the third tag; the form has one field for all of them.
+        Object.entries((problem.errors ?? {}) as Record<string, string>).map(([field, text]) => [field.replace(/\[.*$/, ''), text]),
+      );
     } catch {
       // not JSON
     }

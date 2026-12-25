@@ -11,3 +11,10 @@ export function goBack(fallback: Href = '/') {
     router.replace(fallback);
   }
 }
+
+/** Opens a link from a notification. Only paths inside the app are followed. */
+export function openLink(link: string | null | undefined, go: (href: Href) => void = (href) => router.push(href)) {
+  if (link && /^\/(?!\/)/.test(link)) {
+    go(link as Href);
+  }
+}

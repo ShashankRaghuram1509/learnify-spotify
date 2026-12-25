@@ -240,6 +240,8 @@ export interface Assignment {
   maxAttempts: number | null;
   published: boolean;
   createdAt: string;
+  /** A test the student has not started yet: its questions and form link are held back. */
+  contentLocked: boolean;
 }
 
 export interface AssignmentInput {
@@ -348,7 +350,7 @@ export interface Order {
   status: string;
 }
 
-export type PaymentStatus = 'created' | 'completed' | 'failed';
+export type PaymentStatus = 'created' | 'completed' | 'failed' | 'refunded';
 
 export interface Payment {
   id: string;
@@ -366,6 +368,9 @@ export interface Payment {
   providerPaymentId: string | null;
   createdAt: string;
   completedAt: string | null;
+  refundedAt: string | null;
+  /** Paid although the buyer already owned it; the admin should refund it. */
+  duplicate: boolean;
 }
 
 export interface RevenueSummary {
@@ -374,4 +379,372 @@ export interface RevenueSummary {
   completedPayments: number;
   failedPayments: number;
   currency: string;
+}
+
+export interface TeachingRevenue {
+  currency: string;
+  total: number;
+  last30Days: number;
+  courses: { courseId: string; courseTitle: string | null; sales: number; revenue: number; last30Days: number }[];
+}
+
+export interface PaymentStats {
+  currency: string;
+  perDay: { day: string; plans: number; courses: number; payments: number }[];
+  /** Best sellers of all time. */
+  plans: { name: string | null; sales: number; revenue: number }[];
+  courses: { name: string | null; sales: number; revenue: number }[];
+}
+
+export interface UserStats {
+  users: number;
+  students: number;
+  teachers: number;
+  admins: number;
+  disabled: number;
+  activePlans: Record<string, number>;
+  signupsPerDay: { day: string; signups: number }[];
+}
+
+export interface EnrollmentPlatformStats {
+  enrollments: number;
+  students: number;
+  completions: number;
+  averageProgress: number;
+  minutesWatched: number;
+  perDay: { day: string; enrollments: number; completions: number }[];
+  topCourses: { courseId: string; courseTitle: string | null; students: number; completed: number; averageProgress: number }[];
+}
+
+export interface CoursePlatformStats {
+  courses: number;
+  published: number;
+  premium: number;
+  teachers: number;
+  lessons: number;
+  reviews: number;
+  averageRating: number;
+}
+
+export interface AssessmentPlatformStats {
+  assignments: number;
+  tests: number;
+  submissions: number;
+  waitingForGrade: number;
+  averagePercent: number | null;
+  blockedStudents: number;
+}
+
+// ---------- Performance ----------
+
+export interface MyPerformance {
+  submitted: number;
+  graded: number;
+  averagePercent: number | null;
+  tests: number;
+  grades: {
+    assignmentId: string;
+    title: string;
+    type: AssignmentType;
+    courseTitle: string | null;
+    marks: number;
+    totalMarks: number;
+    gradedAt: string;
+  }[];
+}
+
+export interface StudentPerformance {
+  studentId: string;
+  studentName: string | null;
+  submitted: number;
+  graded: number;
+  averagePercent: number | null;
+  testAttempts: number;
+  testsFailedByProctoring: number;
+  violations: number;
+  blockedUntil: string | null;
+}
+
+export interface TeachingStudent {
+  studentId: string;
+  studentName: string | null;
+  averageProgress: number;
+  videoMinutesWatched: number;
+  courses: {
+    courseId: string;
+    courseTitle: string | null;
+    progress: number;
+    testProgressBonus: number;
+    combinedProgress: number;
+    videoMinutesWatched: number;
+    enrolledAt: string;
+    completedAt: string | null;
+  }[];
+}
+
+export interface AdminReview {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  teacherName: string | null;
+  userName: string | null;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface CourseFeedback {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  reviewId: string | null;
+  adminName: string | null;
+  rating: number | null;
+  feedbackText: string;
+  improvementSuggestions: string | null;
+  createdAt: string;
+}
+
+// ---------- Messages, notifications, live sessions ----------
+
+export interface UnreadCounts {
+  notifications: number;
+  messages: number;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreferences {
+  email: boolean;
+  push: boolean;
+}
+
+export interface ChatContact {
+  userId: string;
+  name: string | null;
+  courses: string[];
+  conversationId: string | null;
+}
+
+export interface Conversation {
+  id: string;
+  otherUserId: string;
+  otherName: string | null;
+  lastMessage: string | null;
+  lastMessageMine: boolean;
+  lastMessageAt: string | null;
+  unread: number;
+  /** False when the student's plan has no instructor chat and the teacher has not written first. */
+  canSend: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  mine: boolean;
+  body: string;
+  createdAt: string;
+  clientId: string | null;
+}
+
+/** Newest first. */
+export interface MessagePage {
+  messages: ChatMessage[];
+  hasMore: boolean;
+}
+
+export type LiveSessionStatus = 'requested' | 'scheduled' | 'completed' | 'cancelled';
+
+export interface LiveSession {
+  id: string;
+  teacherId: string;
+  teacherName: string | null;
+  studentId: string;
+  studentName: string | null;
+  courseId: string | null;
+  courseTitle: string | null;
+  topic: string;
+  startsAt: string;
+  endsAt: string;
+  durationMinutes: number;
+  meetingUrl: string | null;
+  status: LiveSessionStatus;
+  cancelReason: string | null;
+}
+
+export interface ContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  handled: boolean;
+  createdAt: string;
+}
+
+// ---------- AI assistant ----------
+
+export interface AssistantStatus {
+  available: boolean;
+  /** False when the server gives canned test answers. */
+  real: boolean;
+  /** Whether this user's plan includes the assistant. */
+  included: boolean;
+  dailyLimit: number;
+  usedToday: number;
+}
+
+export interface AssistantConversation {
+  id: string;
+  title: string;
+  courseId: string | null;
+  lessonId: string | null;
+  lessonTitle: string | null;
+  updatedAt: string;
+}
+
+export interface AssistantMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+}
+
+export interface AssistantConversationDetail {
+  conversation: AssistantConversation;
+  messages: AssistantMessage[];
+}
+
+export interface AssistantReply {
+  conversation: AssistantConversation;
+  question: AssistantMessage;
+  answer: AssistantMessage;
+}
+
+// ---------- Placements ----------
+
+export type EmploymentType = 'full_time' | 'part_time' | 'internship' | 'contract';
+export type ExperienceLevel = 'entry' | 'mid' | 'senior';
+export type ApplicationStatus = 'pending' | 'shortlisted' | 'selected' | 'rejected' | 'withdrawn';
+export type Verdict = 'highly_recommended' | 'recommended' | 'not_recommended';
+
+export interface Company {
+  id: string;
+  name: string;
+  description: string | null;
+  industry: string | null;
+  location: string | null;
+  website: string | null;
+  logoUrl: string | null;
+  contactEmail: string | null;
+  /** The day the partnership agreement was signed; null for a company without one. */
+  mouSignedOn: string | null;
+  openJobs: number;
+  createdAt: string;
+}
+
+export interface Job {
+  id: string;
+  companyId: string;
+  companyName: string;
+  companyLogoUrl: string | null;
+  title: string;
+  description: string | null;
+  location: string | null;
+  employmentType: EmploymentType;
+  experienceLevel: ExperienceLevel;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  skills: string[];
+  applyBy: string | null;
+  status: 'active' | 'closed';
+  open: boolean;
+  createdAt: string;
+  applications: number | null;
+  myApplicationId: string | null;
+  myStatus: ApplicationStatus | null;
+}
+
+export interface Recommendation {
+  id: string;
+  teacherId: string;
+  teacherName: string | null;
+  rating: number;
+  technicalSkills: string | null;
+  softSkills: string | null;
+  strengths: string | null;
+  improvements: string | null;
+  verdict: Verdict;
+  updatedAt: string;
+}
+
+export interface JobApplication {
+  id: string;
+  studentId: string;
+  studentName: string | null;
+  studentEmail: string | null;
+  jobId: string;
+  jobTitle: string;
+  companyName: string;
+  companyLogoUrl: string | null;
+  status: ApplicationStatus;
+  coverLetter: string | null;
+  hasResumeFile: boolean;
+  resumeLink: string | null;
+  response: string | null;
+  appliedAt: string;
+  decidedAt: string | null;
+  letterAvailable: boolean;
+  recommendations: Recommendation[];
+}
+
+export interface ExternalJob {
+  source: 'adzuna' | 'jsearch';
+  id: string;
+  title: string;
+  company: string | null;
+  location: string | null;
+  description: string | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  employmentType: string | null;
+  postedAt: string | null;
+  url: string;
+}
+
+export interface ExternalJobs {
+  configured: boolean;
+  page: number;
+  jobs: ExternalJob[];
+}
+
+export interface SavedJob {
+  id: string;
+  source: 'adzuna' | 'jsearch';
+  externalId: string;
+  title: string;
+  company: string | null;
+  location: string | null;
+  url: string;
+  savedAt: string;
+}
+
+export interface PlacementStats {
+  companies: number;
+  partners: number;
+  openJobs: number;
+  applications: number;
+  pending: number;
+  shortlisted: number;
+  selected: number;
+  rejected: number;
 }
