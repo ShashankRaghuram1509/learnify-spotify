@@ -1,0 +1,55 @@
+server:
+  port: ${PORT:8086}
+
+spring:
+  application:
+    name: communication-service
+  config:
+    import: optional:classpath:learnify-defaults.yml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/communications_db}
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+
+management:
+  health:
+    # Email is retried from a queue table, so an SMTP outage must not take the service out of rotation.
+    mail:
+      enabled: false
+
+learnify:
+  security:
+    jwk-set-uri: ${JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:learnify}
+    public-paths:
+      - POST /api/contact
+      # The WebSocket authenticates with its first message, because browsers cannot send headers with it.
+      - GET /api/realtime
+  services:
+    course-url: ${COURSE_SERVICE_URL:http://localhost:8082}
+    enrollment-url: ${ENROLLMENT_SERVICE_URL:http://localhost:8083}
+    user-url: ${USER_SERVICE_URL:http://localhost:8081}
+  communication:
+    email:
+      # smtp (Mailpit locally), ses (AWS) or none
+      provider: ${EMAIL_PROVIDER:smtp}
+      from: ${EMAIL_FROM:Learnify <no-reply@learnify.test>}
+      region: ${SES_REGION:${AWS_REGION:ap-south-1}}
+    # Address of the web app, used for links in emails.
+    app-url: ${APP_WEB_URL:http://localhost:19006}
+    # Where contact-form messages are forwarded. Empty: they are only listed in the admin console.
+    support-email: ${SUPPORT_EMAIL:}
+    push:
+      enabled: ${PUSH_ENABLED:false}
+      url: ${PUSH_URL:https://exp.host/--/api/v2/push/send}
+    # Live sessions without their own link get a private room on this Jitsi server.
+    meeting-base-url: ${MEETING_BASE_URL:https://meet.jit.si}

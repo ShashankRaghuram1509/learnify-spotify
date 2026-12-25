@@ -1,0 +1,10 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+# Holds your settings and possibly secrets; terraform.tfvars.example is the template.
+terraform.tfvars
+*.auto.tfvars

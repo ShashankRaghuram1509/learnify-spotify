@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8082}
+
+spring:
+  application:
+    name: course-service
+  config:
+    import: optional:classpath:learnify-defaults.yml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/courses_db}
+
+learnify:
+  security:
+    jwk-set-uri: ${JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+    issuer: ${JWT_ISSUER:learnify}
+    public-paths:
+      - GET /api/courses/**
+      - GET /api/categories/**
+  services:
+    enrollment-url: ${ENROLLMENT_SERVICE_URL:http://localhost:8083}
+  storage:
+    bucket: ${S3_BUCKET:learnify-media}
+    region: ${AWS_REGION:ap-south-1}
+    endpoint: ${S3_ENDPOINT:}
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:}
+    public-base-url: ${S3_PUBLIC_BASE_URL:}
+    path-style: ${S3_PATH_STYLE:false}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}
+    auto-create-bucket: ${S3_AUTO_CREATE_BUCKET:false}

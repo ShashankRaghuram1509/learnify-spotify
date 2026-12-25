@@ -1,0 +1,43 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  application:
+    name: user-service
+  config:
+    import: optional:classpath:learnify-defaults.yml
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/users_db}
+
+learnify:
+  jwt:
+    issuer: ${JWT_ISSUER:learnify}
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
+    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:30d}
+    private-key-pem: ${JWT_PRIVATE_KEY_PEM:}
+    key-file: ${JWT_KEY_FILE:}
+  security:
+    issuer: ${JWT_ISSUER:learnify}
+    public-paths:
+      - POST /api/auth/register
+      - POST /api/auth/login
+      - POST /api/auth/refresh
+      - POST /api/auth/logout
+      - POST /api/auth/password/forgot
+      - POST /api/auth/password/reset
+      - GET /.well-known/jwks.json
+  storage:
+    bucket: ${S3_BUCKET:learnify-media}
+    region: ${AWS_REGION:ap-south-1}
+    endpoint: ${S3_ENDPOINT:}
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:}
+    public-base-url: ${S3_PUBLIC_BASE_URL:}
+    path-style: ${S3_PATH_STYLE:false}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}
+    auto-create-bucket: ${S3_AUTO_CREATE_BUCKET:false}
+  seed:
+    demo-data: ${SEED_DEMO_DATA:false}
+    demo-password: ${SEED_DEMO_PASSWORD:}
+    bootstrap-admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}

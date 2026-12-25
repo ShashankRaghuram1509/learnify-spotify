@@ -1,0 +1,67 @@
+# Defaults shared by every Learnify service. Each service imports this file with
+#   spring.config.import: optional:classpath:learnify-defaults.yml
+# Imported values win over the importing file, so services must not repeat these keys
+# (override them with environment variables instead).
+spring:
+  datasource:
+    username: ${DB_USERNAME:learnify}
+    password: ${DB_PASSWORD:learnify}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.default_batch_fetch_size: 50
+  flyway:
+    locations: classpath:db/migration
+    # Migrations contain code samples such as `${name}`; no migration uses Flyway placeholders.
+    placeholder-replacement: false
+  jackson:
+    deserialization:
+      # Jackson 3 rejects a JSON body that omits a primitive field; treat a missing boolean/number as false/0.
+      fail-on-null-for-primitives: false
+      # 7.5 marks must be refused, not silently stored as 7.
+      accept-float-as-int: false
+  task:
+    scheduling:
+      pool:
+        # One slow job (an email server that does not answer) must not delay the outbox publisher.
+        size: 4
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    ssl:
+      enabled: ${RABBITMQ_SSL:false}
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 4
+          initial-interval: 1s
+          multiplier: 2
+
+server:
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
