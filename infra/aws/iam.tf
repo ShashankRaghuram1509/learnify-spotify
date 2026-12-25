@@ -34,7 +34,8 @@ resource "aws_iam_role_policy" "execution_secrets" {
   })
 }
 
-# One role per service for the application code. Only course-service and assessment-service touch S3.
+# One role per service for the application code, with only what that service uses: the media bucket for the ones
+# that take uploads, SES for communication-service, Claude on Bedrock for ai-service.
 resource "aws_iam_role" "task" {
   for_each = local.services
 
@@ -63,6 +64,46 @@ resource "aws_iam_role_policy" "task_storage" {
         Resource = aws_s3_bucket.media.arn
       },
     ]
+  })
+}
+
+resource "aws_iam_role_policy" "task_email" {
+  count = var.email_from != "" ? 1 : 0
+
+  name = "send-email"
+  role = aws_iam_role.task["communication-service"].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ses:SendEmail"]
+      Resource = "*"
+      Condition = {
+        StringEquals = { "ses:FromAddress" = local.email_from_address }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "task_bedrock" {
+  count = var.ai_provider == "bedrock" ? 1 : 0
+
+  name = "ask-claude"
+  role = aws_iam_role.task["ai-service"].id
+
+  # A global inference profile sends a request on to whichever region has room, so the model ARN has no region.
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+      Resource = [
+        "arn:aws:bedrock:*:*:inference-profile/global.anthropic.*",
+        "arn:aws:bedrock:*::foundation-model/anthropic.*",
+        "arn:aws:bedrock:::foundation-model/anthropic.*",
+      ]
+    }]
   })
 }
 

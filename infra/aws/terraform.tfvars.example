@@ -15,6 +15,16 @@ razorpay_key_id   = "rzp_test_replace_me"
 # payments_provider = "simulated"
 # demo_data         = true   # demo courses plus student/teacher/admin demo accounts
 
+# Email through SES (verify the domain there first). Without it nobody can reset a forgotten password.
+# email_from    = "Learnify <no-reply@example.com>"
+# support_email = "help@example.com"
+
+# AI assistant: "bedrock" (request model access first), "anthropic" (set TF_VAR_anthropic_api_key) or "none".
+# ai_provider = "bedrock"
+
+# Push notifications, once the app builds have push credentials.
+# push_enabled = true
+
 # Empty on the first apply. Afterwards, the tag that push-images.ps1 printed.
 image_tag = ""
 

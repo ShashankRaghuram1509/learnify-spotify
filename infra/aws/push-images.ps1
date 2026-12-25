@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the six Learnify service images and pushes them to the ECR repositories that Terraform created.
+  Builds the nine Learnify service images and pushes them to the ECR repositories that Terraform created.
 
 .DESCRIPTION
   Run after the first `terraform apply`. Needs Docker Desktop, the AWS CLI (signed in) and Terraform.
@@ -17,7 +17,8 @@ param(
     # ECR tags are immutable, so each build needs a new tag. The default is the date and time, e.g. 20261221-1430.
     [string]$Tag = (Get-Date -Format 'yyyyMMdd-HHmm'),
 
-    [string[]]$Services = @('gateway', 'user-service', 'course-service', 'enrollment-service', 'assessment-service', 'payment-service'),
+    [string[]]$Services = @('gateway', 'user-service', 'course-service', 'enrollment-service', 'assessment-service',
+        'payment-service', 'communication-service', 'placement-service', 'ai-service'),
 
     # Use linux/arm64 when the stack runs on Graviton (cpu_architecture = "ARM64").
     [string]$Platform = 'linux/amd64'

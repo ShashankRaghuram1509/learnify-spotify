@@ -55,7 +55,7 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# Tasks reach ECR, Secrets Manager, CloudWatch Logs and Razorpay through one NAT gateway. A NAT gateway per
+# Tasks reach ECR, Secrets Manager, CloudWatch Logs, SES, Bedrock, Razorpay and Expo through one NAT gateway. A NAT gateway per
 # zone survives a zone outage but costs more.
 resource "aws_eip" "nat" {
   domain = "vpc"
@@ -110,11 +110,15 @@ resource "aws_security_group" "alb" {
   tags = { Name = "${local.name}-alb" }
 }
 
-# CloudFront's VPC origin connects from network interfaces it places in the load balancer's subnets.
+# Requests through a VPC origin keep CloudFront's own source addresses, which AWS publishes as a prefix list.
+data "aws_ec2_managed_prefix_list" "cloudfront" {
+  name = "com.amazonaws.global.cloudfront.origin-facing"
+}
+
 resource "aws_vpc_security_group_ingress_rule" "alb_http" {
   security_group_id = aws_security_group.alb.id
-  description       = "HTTP from inside the VPC"
-  cidr_ipv4         = var.vpc_cidr
+  description       = "HTTP from CloudFront"
+  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
   ip_protocol       = "tcp"
   from_port         = 80
   to_port           = 80
@@ -152,12 +156,12 @@ resource "aws_vpc_security_group_ingress_rule" "services_from_services" {
   referenced_security_group_id = aws_security_group.services.id
   ip_protocol                  = "tcp"
   from_port                    = 8080
-  to_port                      = 8085
+  to_port                      = 8088
 }
 
 resource "aws_vpc_security_group_egress_rule" "services_out" {
   security_group_id = aws_security_group.services.id
-  description       = "Database, broker, AWS APIs and Razorpay"
+  description       = "Database, broker, AWS APIs, Razorpay, Expo push and job boards"
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"
 }

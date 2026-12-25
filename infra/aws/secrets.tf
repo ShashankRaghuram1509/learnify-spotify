@@ -25,9 +25,20 @@ resource "random_password" "demo" {
   min_numeric = 2
 }
 
+# Keys of other companies' services. The ones left empty are neither stored nor passed to a service.
+locals {
+  optional_secrets = {
+    RAZORPAY_KEY_SECRET     = var.razorpay_key_secret
+    RAZORPAY_WEBHOOK_SECRET = var.razorpay_webhook_secret
+    ANTHROPIC_API_KEY       = var.anthropic_api_key
+    ADZUNA_API_KEY          = var.adzuna_api_key
+    RAPIDAPI_KEY            = var.rapidapi_key
+  }
+}
+
 resource "aws_secretsmanager_secret" "app" {
   name_prefix             = "${local.name}/app-"
-  description             = "Learnify service credentials: database, broker, JWT signing key, Razorpay"
+  description             = "Learnify service credentials: database, broker, JWT signing key, Razorpay, Anthropic, job boards"
   recovery_window_in_days = 7
 }
 
@@ -39,7 +50,7 @@ resource "aws_secretsmanager_secret_version" "app" {
       RABBITMQ_PASSWORD   = random_password.mq.result
       JWT_PRIVATE_KEY_PEM = tls_private_key.jwt.private_key_pem_pkcs8
     },
-    var.razorpay_key_secret != "" ? { RAZORPAY_KEY_SECRET = var.razorpay_key_secret } : {},
+    { for name, value in local.optional_secrets : name => value if nonsensitive(value != "") },
   ))
 }
 

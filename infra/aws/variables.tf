@@ -59,7 +59,7 @@ variable "availability_zones" {
 # --- Application ------------------------------------------------------------------------------------------
 
 variable "image_tag" {
-  description = "Tag of the six service images in ECR (push-images.ps1 prints it). Leave empty on the first apply: the services are created with no running tasks until images exist."
+  description = "Tag of the nine service images in ECR (push-images.ps1 prints it). Leave empty on the first apply: the services are created with no running tasks until images exist."
   type        = string
   default     = ""
 }
@@ -143,6 +143,103 @@ variable "razorpay_key_secret" {
   }
 }
 
+variable "razorpay_webhook_secret" {
+  description = "Secret typed when adding the webhook <app_url>/api/payments/webhooks/razorpay in the Razorpay dashboard. Without it, a payment counts only once the buyer's app reports it. Prefer TF_VAR_razorpay_webhook_secret."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "email_from" {
+  description = "Sender of the emails, for example \"Learnify <no-reply@example.com>\". The address or its domain must be verified in SES in this region. Empty sends no email, and then forgotten passwords can't be reset."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.email_from == "" || can(regex("^([^<>]+ <[^@\\s<>]+@[^@\\s<>]+>|[^@\\s<>]+@[^@\\s<>]+)$", var.email_from))
+    error_message = "Give an address (no-reply@example.com) or a name and address (Learnify <no-reply@example.com>)."
+  }
+}
+
+variable "support_email" {
+  description = "Where messages from the contact form are forwarded. Empty: they are listed in the admin console only."
+  type        = string
+  default     = ""
+}
+
+variable "push_enabled" {
+  description = "Send push notifications through Expo. Needs an app build with push credentials (see the README)."
+  type        = bool
+  default     = false
+}
+
+variable "meeting_base_url" {
+  description = "Jitsi server that gives live sessions a room when the teacher adds no link of their own."
+  type        = string
+  default     = "https://meet.jit.si"
+}
+
+variable "ai_provider" {
+  description = "Who answers in the AI assistant: bedrock (Claude billed through AWS; turn on model access first), anthropic (needs anthropic_api_key), simulated (test answers) or none."
+  type        = string
+  default     = "none"
+
+  validation {
+    condition     = contains(["bedrock", "anthropic", "simulated", "none"], var.ai_provider)
+    error_message = "Use bedrock, anthropic, simulated or none."
+  }
+}
+
+variable "ai_model" {
+  description = "Claude model of the assistant."
+  type        = string
+  default     = "claude-opus-5-6"
+}
+
+variable "ai_fallback_model" {
+  description = "Model that answers when the main model's safety filter declines a question. Empty turns it off."
+  type        = string
+  default     = "claude-opus-4-8"
+}
+
+variable "ai_daily_limit" {
+  description = "Questions one person can ask the assistant per day."
+  type        = number
+  default     = 50
+}
+
+variable "anthropic_api_key" {
+  description = "Claude API key for ai_provider = \"anthropic\". Prefer the TF_VAR_anthropic_api_key environment variable over writing it in a file."
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = var.ai_provider != "anthropic" || var.anthropic_api_key != ""
+    error_message = "Set anthropic_api_key, or choose another ai_provider."
+  }
+}
+
+variable "adzuna_app_id" {
+  description = "Adzuna application id, to search its job board next to Learnify's own openings. Optional."
+  type        = string
+  default     = ""
+}
+
+variable "adzuna_api_key" {
+  description = "Adzuna API key. Prefer TF_VAR_adzuna_api_key."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "rapidapi_key" {
+  description = "RapidAPI key for the JSearch job board. Optional. Prefer TF_VAR_rapidapi_key."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "extra_web_origins" {
   description = "More origins allowed to call the API from a browser and to receive payment redirects, for example http://localhost:19006 to try the local web app against this stack."
   type        = list(string)
@@ -219,9 +316,9 @@ variable "db_deletion_protection" {
 }
 
 variable "db_pool_size" {
-  description = "Database connections per task. Five services x tasks x this must stay under the instance's limit (about 80 on db.t4g.micro)."
+  description = "Database connections per task. Eight services x tasks x this must stay under the instance's limit (about 80 on db.t4g.micro), and a deploy briefly runs old and new tasks together."
   type        = number
-  default     = 5
+  default     = 4
 }
 
 # --- Message broker ---------------------------------------------------------------------------------------
