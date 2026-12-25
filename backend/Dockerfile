@@ -12,6 +12,9 @@ COPY course-service/pom.xml course-service/pom.xml
 COPY enrollment-service/pom.xml enrollment-service/pom.xml
 COPY assessment-service/pom.xml assessment-service/pom.xml
 COPY payment-service/pom.xml payment-service/pom.xml
+COPY communication-service/pom.xml communication-service/pom.xml
+COPY placement-service/pom.xml placement-service/pom.xml
+COPY ai-service/pom.xml ai-service/pom.xml
 COPY common/src common/src
 COPY ${SERVICE}/src ${SERVICE}/src
 RUN --mount=type=cache,target=/root/.m2 \

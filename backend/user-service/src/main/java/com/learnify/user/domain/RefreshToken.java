@@ -4,6 +4,7 @@ import com.learnify.common.persistence.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -32,6 +33,10 @@ public class RefreshToken extends BaseEntity {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    /** Revoked because it was exchanged for a new one, as opposed to signing out. */
+    @Column(nullable = false)
+    private boolean rotated;
+
     public RefreshToken(UUID userId, String tokenHash, Instant expiresAt) {
         this.userId = userId;
         this.tokenHash = tokenHash;
@@ -46,9 +51,21 @@ public class RefreshToken extends BaseEntity {
         return !expiresAt.isAfter(now);
     }
 
+    /** Signs this session out. A token that was just rotated loses its retry window too. */
     public void revoke(Instant now) {
+        rotated = false;
         if (revokedAt == null) {
             revokedAt = now;
         }
+    }
+
+    public void rotate(Instant now) {
+        rotated = true;
+        revokedAt = now;
+    }
+
+    /** Whether the token was replaced so recently that using it again is a retry, not theft. */
+    public boolean isRetry(Instant now, Duration window) {
+        return rotated && revokedAt.plus(window).isAfter(now);
     }
 }

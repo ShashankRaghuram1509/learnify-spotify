@@ -3,6 +3,7 @@ package com.learnify.user.auth;
 import com.learnify.user.user.UserDtos.UserResponse;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public final class AuthDtos {
@@ -12,11 +13,20 @@ public final class AuthDtos {
 
     public record RegisterRequest(
             @NotBlank @Email @Size(max = 320) String email,
-            @NotBlank @Size(min = 8, max = 100, message = "Password must be 8 to 100 characters") String password,
+            @NotBlank @ValidPassword String password,
             @NotBlank @Size(max = 200) String fullName) {
     }
 
     public record LoginRequest(@NotBlank @Email String email, @NotBlank String password) {
+    }
+
+    public record ForgotPasswordRequest(@NotBlank @Email String email) {
+    }
+
+    public record ResetPasswordRequest(
+            @NotBlank @Email String email,
+            @NotBlank @Pattern(regexp = "\\s*\\d{6}\\s*", message = "Enter the 6 digits from the email") String code,
+            @NotBlank @ValidPassword String newPassword) {
     }
 
     public record RefreshRequest(@NotBlank String refreshToken) {

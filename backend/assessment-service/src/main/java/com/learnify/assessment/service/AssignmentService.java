@@ -14,47 +14,93 @@ import com.learnify.assessment.web.AssessmentDtos.TeacherAssignment;
 import com.learnify.common.client.CourseSummary;
 import com.learnify.common.client.EnrollmentClient;
 import com.learnify.common.client.EnrollmentSummary;
+import com.learnify.common.client.TeachingStudent;
+import com.learnify.common.events.Events;
+import com.learnify.common.events.NotificationRequestedEvent;
+import com.learnify.common.messaging.OutboxService;
 import com.learnify.common.security.AuthUser;
 import com.learnify.common.storage.StorageService;
 import com.learnify.common.web.ApiException;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AssignmentService {
 
+    private static final int ADMIN_LIST_LIMIT = 300;
+    private static final DateTimeFormatter DUE = DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
+            .withZone(ZoneId.of("Asia/Kolkata"));
+
     private final AssignmentRepository assignments;
     private final SubmissionRepository submissions;
     private final TestBlockRepository blocks;
     private final AssessmentAccess access;
     private final EnrollmentClient enrollmentClient;
+    private final OutboxService outbox;
+    private final TransactionTemplate tx;
 
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AssignmentView create(AuthUser user, AssignmentRequest request) {
         CourseSummary course = access.requireTeachableCourse(user, request.courseId());
         Assignment assignment = new Assignment(course.id(), course.title(), course.teacherId());
         apply(assignment, request);
-        return Views.assignment(assignments.save(assignment));
+        List<UUID> audience = assignment.isPublished() ? students(user, course.id()) : List.of();
+        return tx.execute(status -> {
+            Assignment saved = assignments.saveAndFlush(assignment);
+            announce(saved, audience);
+            return Views.assignment(saved);
+        });
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AssignmentView update(AuthUser user, UUID id, AssignmentRequest request) {
-        Assignment assignment = access.requireManageable(user, id);
-        if (!assignment.getCourseId().equals(request.courseId())) {
+        Assignment current = access.requireManageable(user, id);
+        if (!current.getCourseId().equals(request.courseId())) {
             throw ApiException.badRequest("An assignment cannot move to another course");
         }
-        apply(assignment, request);
-        return Views.assignment(assignments.saveAndFlush(assignment));
+        boolean becomesVisible = !current.isPublished() && Boolean.TRUE.equals(request.published());
+        List<UUID> audience = becomesVisible ? students(user, current.getCourseId()) : List.of();
+        return tx.execute(status -> {
+            Assignment assignment = access.requireAssignment(id);
+            apply(assignment, request);
+            assignments.saveAndFlush(assignment);
+            announce(assignment, audience);
+            return Views.assignment(assignment);
+        });
+    }
+
+    /** Everyone enrolled in the teacher's course. An admin who creates work for a teacher does not send notifications. */
+    private List<UUID> students(AuthUser user, UUID courseId) {
+        if (!user.isTeacher()) {
+            return List.of();
+        }
+        return enrollmentClient.teachingStudents().stream()
+                .filter(s -> s.courses().stream().anyMatch(c -> c.courseId().equals(courseId)))
+                .map(TeachingStudent::studentId).toList();
+    }
+
+    private void announce(Assignment assignment, List<UUID> students) {
+        String due = assignment.getDueDate() == null ? "" : " Due " + DUE.format(assignment.getDueDate()) + ".";
+        students.forEach(student -> outbox.enqueue(Events.NOTIFICATION_REQUESTED, NotificationRequestedEvent.of(student, "assignment",
+                (assignment.isTest() ? "New test: " : "New assignment: ") + assignment.getTitle(),
+                assignment.getCourseTitle() + "." + due, "/assignment/" + assignment.getId(), false)));
     }
 
     @Transactional
@@ -62,24 +108,36 @@ public class AssignmentService {
         assignments.delete(access.requireManageable(user, id));
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AssignmentView get(AuthUser user, UUID id) {
-        return Views.assignment(access.requireViewable(user, id));
+        Assignment assignment = access.requireViewable(user, id);
+        boolean locked = assignment.isTest() && !access.canManage(user, assignment)
+                && submissions.findStarted(user.id(), List.of(id)).isEmpty();
+        return Views.assignment(assignment, locked);
     }
 
     /** Assignments of one course: all of them for its teacher, published ones for enrolled students. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<AssignmentView> forCourse(AuthUser user, UUID courseId) {
         List<Assignment> list = assignments.findByCourseIdOrderByCreatedAtDesc(courseId);
-        boolean manager = user.isAdmin() || list.stream().anyMatch(a -> a.getTeacherId().equals(user.id()));
-        if (!manager) {
-            if (!access.isEnrolled(courseId)) {
-                throw ApiException.forbidden("Enroll in this course to see its assignments");
-            }
-            list = list.stream().filter(Assignment::isPublished).toList();
+        boolean manager = user.isAdmin() || list.stream().anyMatch(a -> a.getTeacherId().equals(user.id()))
+                || access.teaches(user, courseId);
+        if (manager) {
+            return list.stream().map(Views::assignment).toList();
         }
-        return list.stream().map(Views::assignment).toList();
+        if (!access.isEnrolled(courseId)) {
+            throw ApiException.forbidden("Enroll in this course to see its assignments");
+        }
+        List<Assignment> visible = list.stream().filter(Assignment::isPublished).toList();
+        if (visible.isEmpty()) {
+            return List.of();
+        }
+        Set<UUID> started = submissions.findStarted(user.id(), visible.stream().map(Assignment::getId).toList());
+        return visible.stream().map(a -> Views.assignment(a, a.isTest() && !started.contains(a.getId()))).toList();
     }
 
     /** Every published assignment of the student's courses with their latest attempt, soonest due first. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<StudentAssignment> mine(AuthUser user) {
         List<UUID> courseIds = enrollmentClient.myEnrollments().stream().map(EnrollmentSummary::courseId).toList();
         if (courseIds.isEmpty()) {
@@ -101,13 +159,13 @@ public class AssignmentService {
                     .map(s -> Views.submission(s, a.getTotalMarks())).orElse(null);
             TestBlock block = blocksByAssignment.get(a.getId());
             Instant blockedUntil = block != null && block.isBlocked(now) ? block.getBlockedUntil() : null;
-            return new StudentAssignment(Views.assignment(a), latest, attempts.size(), blockedUntil);
+            return new StudentAssignment(Views.assignment(a, a.isTest() && attempts.isEmpty()), latest, attempts.size(), blockedUntil);
         }).toList();
     }
 
-    /** Assignments a teacher manages (an admin sees all), with submission counts. */
+    /** Assignments a teacher manages (an admin sees the newest of all teachers), with submission counts. */
     public List<TeacherAssignment> teaching(AuthUser user) {
-        List<Assignment> list = user.isAdmin() ? assignments.findAllByOrderByCreatedAtDesc()
+        List<Assignment> list = user.isAdmin() ? assignments.findAllByOrderByCreatedAtDesc(Limit.of(ADMIN_LIST_LIMIT))
                 : assignments.findByTeacherIdOrderByCreatedAtDesc(user.id());
         if (list.isEmpty()) {
             return List.of();

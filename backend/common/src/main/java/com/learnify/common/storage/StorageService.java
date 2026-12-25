@@ -1,5 +1,7 @@
 package com.learnify.common.storage;
 
+import com.learnify.common.web.ApiException;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.util.StringUtils;
@@ -33,11 +35,16 @@ public class StorageService {
         this.properties = properties;
     }
 
-    public PresignedUpload presignUpload(String key, String contentType) {
+    /**
+     * The size is part of the signature: storage rejects a body of any other length, so the limit the caller checked
+     * cannot be bypassed.
+     */
+    public PresignedUpload presignUpload(String key, String contentType, long sizeBytes) {
         PutObjectRequest put = PutObjectRequest.builder()
                 .bucket(properties.getBucket())
                 .key(key)
                 .contentType(contentType)
+                .contentLength(sizeBytes)
                 .build();
         PresignedPutObjectRequest presigned = presigner.presignPutObject(PutObjectPresignRequest.builder()
                 .signatureDuration(properties.getUploadUrlTtl())
@@ -49,9 +56,18 @@ public class StorageService {
     }
 
     public String presignDownload(String key) {
+        return presignGet(key, properties.getDownloadUrlTtl());
+    }
+
+    /** A link to course media that stays valid while the student watches or reads. */
+    public String presignMedia(String key) {
+        return presignGet(key, properties.getMediaUrlTtl());
+    }
+
+    private String presignGet(String key, Duration ttl) {
         GetObjectRequest get = GetObjectRequest.builder().bucket(properties.getBucket()).key(key).build();
         return presigner.presignGetObject(GetObjectPresignRequest.builder()
-                        .signatureDuration(properties.getDownloadUrlTtl())
+                        .signatureDuration(ttl)
                         .getObjectRequest(get)
                         .build())
                 .url().toString();
@@ -82,6 +98,21 @@ public class StorageService {
                 return false;
             }
             throw e;
+        }
+    }
+
+    /** Copies a file inside the bucket, for example to a key that no upload URL points to. */
+    public void copy(String fromKey, String toKey) {
+        s3Client.copyObject(b -> b.sourceBucket(properties.getBucket()).sourceKey(fromKey)
+                .destinationBucket(properties.getBucket()).destinationKey(toKey));
+    }
+
+    public static void requireSize(long sizeBytes, long maxBytes) {
+        if (sizeBytes <= 0) {
+            throw ApiException.badRequest("The file is empty");
+        }
+        if (sizeBytes > maxBytes) {
+            throw ApiException.badRequest("The file is too large. The limit is " + maxBytes / (1024 * 1024) + " MB");
         }
     }
 

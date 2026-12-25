@@ -23,6 +23,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 @Slf4j
@@ -35,6 +36,7 @@ public class UserService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final TransactionTemplate tx;
 
     @Transactional(readOnly = true)
     public User get(UUID id) {
@@ -43,7 +45,7 @@ public class UserService {
 
     @Transactional
     public User updateProfile(UUID id, UpdateProfileRequest request) {
-        User user = get(id);
+        User user = lock(id);
         if (request.fullName() != null) {
             user.setFullName(request.fullName().trim());
         }
@@ -51,7 +53,7 @@ public class UserService {
             user.setPhone(blankToNull(request.phone()));
         }
         if (request.avatarUrl() != null) {
-            user.setAvatarUrl(blankToNull(request.avatarUrl()));
+            user.setAvatarUrl(webLink(request.avatarUrl(), "avatarUrl"));
         }
         if (request.college() != null) {
             user.setCollege(blankToNull(request.college()));
@@ -66,10 +68,10 @@ public class UserService {
             user.setInterests(new ArrayList<>(request.interests().stream().map(String::trim).distinct().toList()));
         }
         if (request.linkedinUrl() != null) {
-            user.setLinkedinUrl(blankToNull(request.linkedinUrl()));
+            user.setLinkedinUrl(webLink(request.linkedinUrl(), "linkedinUrl"));
         }
         if (request.resumeUrl() != null) {
-            user.setResumeUrl(blankToNull(request.resumeUrl()));
+            user.setResumeUrl(webLink(request.resumeUrl(), "resumeUrl"));
         }
         if (request.resumeText() != null) {
             user.setResumeText(blankToNull(request.resumeText()));
@@ -77,14 +79,21 @@ public class UserService {
         return user;
     }
 
-    @Transactional
+    /** Hashing is slow on purpose, so it happens before the account row is locked. */
     public void changePassword(UUID id, ChangePasswordRequest request) {
-        User user = get(id);
-        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+        String currentHash = get(id).getPasswordHash();
+        if (!passwordEncoder.matches(request.currentPassword(), currentHash)) {
             throw ApiException.badRequest("Current password is incorrect");
         }
-        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
-        tokenService.revokeAll(id);
+        String newHash = passwordEncoder.encode(request.newPassword());
+        tx.executeWithoutResult(status -> {
+            User user = lock(id);
+            if (!user.getPasswordHash().equals(currentHash)) {
+                throw ApiException.conflict("Your password was just changed somewhere else");
+            }
+            user.setPasswordHash(newHash);
+            tokenService.revokeAll(id);
+        });
     }
 
     @Transactional(readOnly = true)
@@ -98,7 +107,7 @@ public class UserService {
      */
     @Transactional
     public void activateSubscription(UUID userId, String planName, Instant paidAt) {
-        User user = users.findById(userId).orElse(null);
+        User user = users.findForUpdate(userId).orElse(null);
         if (user == null) {
             log.warn("Payment received for unknown user {}", userId);
             return;
@@ -113,6 +122,21 @@ public class UserService {
         log.info("Activated {} subscription for user {} until {}", planName, userId, user.getSubscriptionExpiresAt());
     }
 
+    /** Takes back the year that a refunded plan payment added. */
+    @Transactional
+    public void refundSubscription(UUID userId, String planName) {
+        users.findForUpdate(userId)
+                .filter(u -> planName.equals(u.getSubscriptionTier()) && u.getSubscriptionExpiresAt() != null)
+                .ifPresent(user -> {
+                    Instant now = Instant.now();
+                    Instant expiresAt = user.getSubscriptionExpiresAt().minus(SUBSCRIPTION_LENGTH);
+                    if (user.getSubscriptionExpiresAt().isAfter(now)) {
+                        user.setSubscriptionExpiresAt(expiresAt.isAfter(now) ? expiresAt : now);
+                    }
+                    log.info("Refunded {} subscription of user {}; it now ends {}", planName, userId, user.getSubscriptionExpiresAt());
+                });
+    }
+
     @Transactional(readOnly = true)
     public Page<User> search(String query, String role, Pageable pageable) {
         String pattern = "%" + (query == null ? "" : query.trim().toLowerCase(Locale.ROOT)) + "%";
@@ -121,7 +145,7 @@ public class UserService {
 
     @Transactional
     public User updateRoles(UUID id, Set<String> roles, AuthUser actor) {
-        User user = get(id);
+        User user = lock(id);
         if (actor.id().equals(id) && !roles.contains(AuthUser.ADMIN)) {
             throw ApiException.badRequest("You cannot remove your own admin role");
         }
@@ -132,7 +156,10 @@ public class UserService {
 
     @Transactional
     public User updateStatus(UUID id, boolean enabled, AuthUser actor) {
-        User user = get(id);
+        User user = lock(id);
+        if (user.getDeletedAt() != null) {
+            throw ApiException.conflict("This account was closed by its owner");
+        }
         if (actor.id().equals(id) && !enabled) {
             throw ApiException.badRequest("You cannot disable your own account");
         }
@@ -141,6 +168,22 @@ public class UserService {
             tokenService.revokeAll(id);
         }
         return user;
+    }
+
+    private User lock(UUID id) {
+        return users.findForUpdate(id).orElseThrow(() -> ApiException.notFound("User not found"));
+    }
+
+    /** Accepts "linkedin.com/in/me" as well as full links, and nothing but web links. */
+    static String webLink(String value, String field) {
+        String link = blankToNull(value);
+        if (link == null || link.toLowerCase(Locale.ROOT).matches("https?://[^\\s]+")) {
+            return link;
+        }
+        if (link.matches("[\\w-]+(\\.[\\w-]+)+(/[^\\s]*)?")) {
+            return "https://" + link;
+        }
+        throw ApiException.badRequest(field + " must be a web address");
     }
 
     private static String blankToNull(String value) {

@@ -25,12 +25,15 @@ import org.springframework.stereotype.Component;
 @Component
 public class CertificatePdfRenderer {
 
+    /** Dates on certificates are Indian dates. */
+    static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
+
     private static final Color NAVY = new Color(0x1E, 0x29, 0x4B);
     private static final Color BLUE = new Color(0x25, 0x63, 0xEB);
     private static final Color GOLD = new Color(0xC9, 0x9A, 0x2E);
     private static final Color GREY = new Color(0x55, 0x5F, 0x73);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
-            .withZone(ZoneId.of("Asia/Kolkata"));
+            .withZone(ZONE);
 
     public byte[] render(Certificate certificate) {
         PDType1Font serifBold = new PDType1Font(Standard14Fonts.FontName.TIMES_BOLD);

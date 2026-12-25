@@ -86,11 +86,13 @@ public class CourseController {
 
     /** Used by other services (enrollment, assessment, payment). */
     @GetMapping("/{courseId}/summary")
+    @PreAuthorize("isAuthenticated()")
     public CourseSummary summary(@PathVariable UUID courseId) {
         return courseService.summary(courseId);
     }
 
     @GetMapping("/summaries")
+    @PreAuthorize("isAuthenticated()")
     public List<CourseSummary> summaries(@RequestParam Set<UUID> ids) {
         if (ids.size() > 200) {
             throw ApiException.badRequest("At most 200 ids");

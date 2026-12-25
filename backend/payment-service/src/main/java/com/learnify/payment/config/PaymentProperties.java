@@ -43,6 +43,10 @@ public class PaymentProperties {
     public static class Razorpay {
         private String keyId;
         private String keySecret;
+
+        /** The secret entered with the webhook in the Razorpay dashboard. Webhooks are refused without it. */
+        private String webhookSecret;
+
         private String apiBaseUrl = "https://api.razorpay.com";
     }
 

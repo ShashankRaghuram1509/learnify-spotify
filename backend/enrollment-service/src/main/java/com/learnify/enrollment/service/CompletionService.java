@@ -9,7 +9,6 @@ import com.learnify.enrollment.domain.Enrollment;
 import com.learnify.enrollment.domain.LessonProgressRepository;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -61,9 +60,9 @@ public class CompletionService {
                 enrollment.getCourseTitle(), certificate.getId(), certificate.getCertificateNumber(), now));
     }
 
-    /** Certificate numbers look like LRN-2026-7KQ2M9XA. */
+    /** Certificate numbers look like LRN-2026-7KQ2M9XA. The year matches the date printed on the certificate. */
     String newCertificateNumber(Instant issuedAt) {
-        String year = String.valueOf(issuedAt.atZone(ZoneOffset.UTC).getYear());
+        String year = String.valueOf(issuedAt.atZone(CertificatePdfRenderer.ZONE).getYear());
         String number;
         do {
             StringBuilder suffix = new StringBuilder(8);

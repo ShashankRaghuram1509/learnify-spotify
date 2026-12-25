@@ -14,6 +14,11 @@ public class EnrollmentQueues {
     }
 
     @Bean
+    Declarables enrollmentRefundSubscription() {
+        return Events.subscription(EnrollmentListeners.REFUND_QUEUE, Events.PAYMENT_REFUNDED);
+    }
+
+    @Bean
     Declarables enrollmentGradedSubscription() {
         return Events.subscription(EnrollmentListeners.GRADED_QUEUE, Events.SUBMISSION_GRADED);
     }

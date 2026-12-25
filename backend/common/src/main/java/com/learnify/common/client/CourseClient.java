@@ -44,4 +44,18 @@ public class CourseClient {
                 .body(new ParameterizedTypeReference<List<CourseSummary>>() { });
         return summaries == null ? List.of() : summaries;
     }
+
+    /** The lessons of a course, if the caller may see them (403 or 402 otherwise). */
+    public CourseText content(UUID courseId) {
+        return restClient.get().uri("/api/courses/{id}/content", courseId).retrieve().body(CourseText.class);
+    }
+
+    /** The courses the calling teacher owns, including unpublished ones. */
+    public List<CourseSummary> teaching() {
+        List<CourseSummary> courses = restClient.get()
+                .uri("/api/courses/teaching")
+                .retrieve()
+                .body(new ParameterizedTypeReference<List<CourseSummary>>() { });
+        return courses == null ? List.of() : courses;
+    }
 }

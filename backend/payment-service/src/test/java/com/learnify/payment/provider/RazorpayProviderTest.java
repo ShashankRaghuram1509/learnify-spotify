@@ -1,8 +1,5 @@
 package com.learnify.payment.provider;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import com.learnify.common.security.AuthUser;
 import com.learnify.common.web.ApiException;
 import com.learnify.payment.config.PaymentProperties;
@@ -14,6 +11,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RazorpayProviderTest {
 

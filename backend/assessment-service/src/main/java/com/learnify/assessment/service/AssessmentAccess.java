@@ -51,10 +51,15 @@ public class AssessmentAccess {
         if (canManage(user, assignment)) {
             return assignment;
         }
-        if (!assignment.isPublished() || !enrollmentClient.isEnrolled(assignment.getCourseId())) {
+        if (!assignment.isPublished()) {
             throw ApiException.notFound("Assignment not found");
         }
+        enrollmentClient.requireAccess(assignment.getCourseId(), "Enroll in this course to see its assignments");
         return assignment;
+    }
+
+    public boolean teaches(AuthUser user, UUID courseId) {
+        return user.isTeacher() && courseClient.findSummary(courseId).filter(c -> user.id().equals(c.teacherId())).isPresent();
     }
 
     public boolean isEnrolled(UUID courseId) {

@@ -62,8 +62,26 @@ public final class PaymentDtos {
             String status,
             String provider,
             String providerPaymentId,
+            /* A second payment for a course the buyer already owned; it needs a refund. */
+            boolean duplicate,
             Instant createdAt,
-            Instant completedAt) {
+            Instant completedAt,
+            Instant refundedAt) {
+    }
+
+    public record RevenueStats(String currency, List<DayRevenue> perDay, List<Sales> plans, List<Sales> courses) {
+    }
+
+    public record DayRevenue(String day, BigDecimal plans, BigDecimal courses, long payments) {
+    }
+
+    public record Sales(String name, long sales, BigDecimal revenue) {
+    }
+
+    public record TeacherRevenue(String currency, BigDecimal total, BigDecimal last30Days, List<CourseSales> courses) {
+    }
+
+    public record CourseSales(UUID courseId, String courseTitle, long sales, BigDecimal revenue, BigDecimal last30Days) {
     }
 
     public record PurchaseStatus(boolean purchased) {

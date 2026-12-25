@@ -11,6 +11,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,6 +27,12 @@ public class CertificateController {
     @GetMapping("/me")
     public List<CertificateView> mine(AuthUser user) {
         return certificateService.mine(user);
+    }
+
+    @GetMapping("/students/{studentId}")
+    @PreAuthorize("hasRole('admin')")
+    public List<CertificateView> ofStudent(@PathVariable UUID studentId) {
+        return certificateService.ofStudent(studentId);
     }
 
     @GetMapping("/{id}")

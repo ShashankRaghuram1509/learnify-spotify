@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The parts of a course other services need: ownership, pricing and the current lesson ids.
+ * The parts of a course other services need: ownership, pricing, visibility and the current lesson ids.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record CourseSummary(
@@ -17,7 +17,8 @@ public record CourseSummary(
         boolean premium,
         BigDecimal price,
         String thumbnailUrl,
-        List<UUID> lessonIds) {
+        List<UUID> lessonIds,
+        boolean published) {
 
     /** A premium course with a price needs a subscription or a purchase. */
     public boolean requiresAccess() {

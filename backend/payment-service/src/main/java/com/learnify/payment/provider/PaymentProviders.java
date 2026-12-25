@@ -42,6 +42,10 @@ public class PaymentProviders {
         }
     }
 
+    public boolean isAvailable(String name) {
+        return providers.containsKey(name);
+    }
+
     public PaymentProvider active() {
         return get(properties.getProvider());
     }

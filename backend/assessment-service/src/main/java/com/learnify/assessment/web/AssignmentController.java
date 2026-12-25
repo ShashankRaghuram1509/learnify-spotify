@@ -2,11 +2,15 @@ package com.learnify.assessment.web;
 
 import com.learnify.assessment.service.AssessmentFiles;
 import com.learnify.assessment.service.AssignmentService;
+import com.learnify.assessment.service.PerformanceService;
 import com.learnify.assessment.service.SubmissionService;
 import com.learnify.assessment.web.AssessmentDtos.AssignmentRequest;
 import com.learnify.assessment.web.AssessmentDtos.AssignmentView;
 import com.learnify.assessment.web.AssessmentDtos.DownloadLink;
+import com.learnify.assessment.web.AssessmentDtos.MyPerformance;
+import com.learnify.assessment.web.AssessmentDtos.PlatformAssessmentStats;
 import com.learnify.assessment.web.AssessmentDtos.StudentAssignment;
+import com.learnify.assessment.web.AssessmentDtos.StudentPerformance;
 import com.learnify.assessment.web.AssessmentDtos.SubmissionView;
 import com.learnify.assessment.web.AssessmentDtos.SubmitRequest;
 import com.learnify.assessment.web.AssessmentDtos.TeacherAssignment;
@@ -40,11 +44,38 @@ public class AssignmentController {
     private final AssignmentService assignmentService;
     private final SubmissionService submissionService;
     private final AssessmentFiles files;
+    private final PerformanceService performance;
 
     /** Assignments and tests of the courses the student is enrolled in. */
     @GetMapping("/me")
     public List<StudentAssignment> mine(AuthUser user) {
         return assignmentService.mine(user);
+    }
+
+    /** The student's totals and latest grades. */
+    @GetMapping("/me/performance")
+    public MyPerformance myPerformance(AuthUser user) {
+        return performance.mine(user.id());
+    }
+
+    @GetMapping("/teaching/performance")
+    @PreAuthorize("hasRole('teacher')")
+    public List<StudentPerformance> teachingPerformance(AuthUser user) {
+        return performance.ofTeacher(user.id());
+    }
+
+    @GetMapping("/platform-stats")
+    @PreAuthorize("hasRole('admin')")
+    public PlatformAssessmentStats platformStats() {
+        return performance.platform();
+    }
+
+    /** Lifts a proctoring block early. */
+    @DeleteMapping("/{id}/blocks/{studentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize(TEACHER_OR_ADMIN)
+    public void unblock(AuthUser user, @PathVariable UUID id, @PathVariable UUID studentId) {
+        submissionService.unblock(user, id, studentId);
     }
 
     @GetMapping("/teaching")

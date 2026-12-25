@@ -18,6 +18,11 @@ public class UserServiceConfig {
     }
 
     @Bean
+    Declarables paymentRefundedSubscription() {
+        return Events.subscription(PaymentCompletedListener.REFUND_QUEUE, Events.PAYMENT_REFUNDED);
+    }
+
+    @Bean
     Declarables paymentCompletedSubscription() {
         return Events.subscription(PaymentCompletedListener.QUEUE, Events.PAYMENT_COMPLETED);
     }

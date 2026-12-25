@@ -63,7 +63,7 @@ public class MediaRefs {
             return storageService.publicUrl(ref);
         }
         if (ref.startsWith(StorageService.PRIVATE_PREFIX)) {
-            return storageService.presignDownload(ref);
+            return storageService.presignMedia(ref);
         }
         return null;
     }

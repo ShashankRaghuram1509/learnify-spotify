@@ -25,6 +25,11 @@ public class CertificateService {
         return certificates.findByStudentIdOrderByIssuedAtDesc(user.id()).stream().map(CertificateService::view).toList();
     }
 
+    /** A student's certificates, for the admin who prepares their recommendation letter. */
+    public List<CertificateView> ofStudent(UUID studentId) {
+        return certificates.findByStudentIdOrderByIssuedAtDesc(studentId).stream().map(CertificateService::view).toList();
+    }
+
     public CertificateView get(AuthUser user, UUID id) {
         return view(requireReadable(user, id));
     }

@@ -1,14 +1,5 @@
 package com.learnify.user.auth;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import com.learnify.common.web.ApiException;
 import com.learnify.user.config.JwtKeyConfig;
 import com.learnify.user.config.JwtProperties;
@@ -23,6 +14,15 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class TokenServiceTest {
 
@@ -39,6 +39,8 @@ class TokenServiceTest {
         tokenService = new TokenService(config.jwtEncoder(key), key, properties, refreshTokens, users);
         user = new User("student@learnify.test", "hash", "Student", Set.of("student"));
         when(refreshTokens.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(refreshTokens.findOwner(any())).thenReturn(Optional.of(user.getId()));
+        when(users.findForUpdate(user.getId())).thenReturn(Optional.of(user));
     }
 
     @Test
@@ -57,13 +59,22 @@ class TokenServiceTest {
     void rotateRevokesTheOldTokenAndIssuesANewPair() {
         RefreshToken stored = new RefreshToken(user.getId(), TokenService.sha256("raw"), Instant.now().plusSeconds(3600));
         when(refreshTokens.findByTokenHash(TokenService.sha256("raw"))).thenReturn(Optional.of(stored));
-        when(users.findById(user.getId())).thenReturn(Optional.of(user));
 
         TokenService.RotationResult result = tokenService.rotate("raw");
 
         assertThat(stored.isRevoked()).isTrue();
         assertThat(result.user()).isSameAs(user);
         assertThat(result.tokens().refreshToken()).isNotEqualTo("raw");
+    }
+
+    @Test
+    void aTokenReplacedAMomentAgoStillWorksForARetry() {
+        RefreshToken stored = new RefreshToken(user.getId(), TokenService.sha256("raw"), Instant.now().plusSeconds(3600));
+        when(refreshTokens.findByTokenHash(TokenService.sha256("raw"))).thenReturn(Optional.of(stored));
+        tokenService.rotate("raw");
+
+        assertThat(tokenService.rotate("raw").tokens().refreshToken()).isNotBlank();
+        verify(refreshTokens, never()).revokeAllForUser(any(), any());
     }
 
     @Test

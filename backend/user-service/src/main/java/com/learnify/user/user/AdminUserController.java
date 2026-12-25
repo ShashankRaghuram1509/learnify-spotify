@@ -7,6 +7,7 @@ import com.learnify.user.user.UserDtos.CreateInstructorRequest;
 import com.learnify.user.user.UserDtos.UpdateRolesRequest;
 import com.learnify.user.user.UserDtos.UpdateStatusRequest;
 import com.learnify.user.user.UserDtos.UserResponse;
+import com.learnify.user.user.UserDtos.UserStats;
 import jakarta.validation.Valid;
 import java.time.Instant;
 import java.util.UUID;
@@ -27,12 +28,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/admin/users")
-@PreAuthorize("hasRole('admin')")
+@PreAuthorize("hasRole('admin') and @activeAdmins.contains(authentication.name)")
 @RequiredArgsConstructor
 public class AdminUserController {
 
     private final UserService userService;
     private final AuthService authService;
+    private final UserStatsService statsService;
 
     @GetMapping
     public PageResponse<UserResponse> list(@RequestParam(defaultValue = "") String q,
@@ -42,6 +44,11 @@ public class AdminUserController {
         PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "createdAt"));
         Instant now = Instant.now();
         return PageResponse.of(userService.search(q, role, pageable), user -> UserResponse.from(user, now));
+    }
+
+    @GetMapping("/stats")
+    public UserStats stats(@RequestParam(defaultValue = "30") int days) {
+        return statsService.stats(Math.max(1, Math.min(days, 365)));
     }
 
     /** Creates a teacher account (replaces the old admin-create-instructor function). */

@@ -23,6 +23,7 @@ public class Payment extends BaseEntity {
     public static final String CREATED = "created";
     public static final String COMPLETED = "completed";
     public static final String FAILED = "failed";
+    public static final String REFUNDED = "refunded";
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;
@@ -39,6 +40,10 @@ public class Payment extends BaseEntity {
 
     @Column(name = "course_title", length = 200)
     private String courseTitle;
+
+    /** The teacher of the course that was bought. */
+    @Column(name = "teacher_id")
+    private UUID teacherId;
 
     /** Set for a subscription plan. */
     @Column(name = "plan_name", length = 40)
@@ -71,6 +76,17 @@ public class Payment extends BaseEntity {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    /** The buyer already owned this course, so the payment has to be refunded. */
+    @Column(nullable = false)
+    private boolean duplicate;
+
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
+
+    /** When the provider was last asked about this unconfirmed payment. */
+    @Column(name = "last_checked_at")
+    private Instant lastCheckedAt;
+
     private Payment(AuthUser user, BigDecimal amount, String currency) {
         this.userId = user.id();
         this.userName = user.displayName();
@@ -79,10 +95,12 @@ public class Payment extends BaseEntity {
         this.currency = currency;
     }
 
-    public static Payment forCourse(AuthUser user, UUID courseId, String courseTitle, BigDecimal amount, String currency) {
+    public static Payment forCourse(AuthUser user, UUID courseId, String courseTitle, UUID teacherId, BigDecimal amount,
+                                    String currency) {
         Payment payment = new Payment(user, amount, currency);
         payment.courseId = courseId;
         payment.courseTitle = courseTitle;
+        payment.teacherId = teacherId;
         return payment;
     }
 
@@ -94,6 +112,11 @@ public class Payment extends BaseEntity {
 
     public boolean isCompleted() {
         return COMPLETED.equals(status);
+    }
+
+    /** Not paid as far as we know. A cancelled checkout counts too: the provider may still capture its order. */
+    public boolean isUnconfirmed() {
+        return CREATED.equals(status) || FAILED.equals(status);
     }
 
     public String description() {

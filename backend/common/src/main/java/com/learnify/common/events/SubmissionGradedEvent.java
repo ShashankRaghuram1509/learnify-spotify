@@ -13,6 +13,7 @@ public record SubmissionGradedEvent(
         UUID courseId,
         UUID studentId,
         String assignmentType,
+        String assignmentTitle,
         int marksObtained,
         int totalMarks,
         Instant gradedAt) {

@@ -9,13 +9,20 @@ spring:
     gateway:
       server:
         webflux:
+          httpclient:
+            connect-timeout: 3000
+            # Longest for an answer of the AI assistant.
+            response-timeout: 58s
+          # A socket has no cookies and is useless until it presents an access token, so it follows the CORS setting.
+          websocket:
+            allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:*}
           globalcors:
             cors-configurations:
               '[/**]':
                 allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:*}
                 allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
                 allowed-headers: "*"
-                exposed-headers: Content-Disposition,Date
+                exposed-headers: Content-Disposition,Date,Retry-After
                 max-age: 3600
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
@@ -40,6 +47,36 @@ spring:
               uri: ${PAYMENT_SERVICE_URL:http://localhost:8085}
               predicates:
                 - Path=/api/payments/**,/api/admin/payments/**
+            # The WebSocket for chat and notifications. The app signs in with its first message.
+            - id: realtime
+              uri: ${COMMUNICATION_SERVICE_WS_URL:ws://localhost:8086}
+              predicates:
+                - Path=/api/realtime
+            - id: communication-service
+              uri: ${COMMUNICATION_SERVICE_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/notifications/**,/api/chat/**,/api/live-sessions/**,/api/contact,/api/admin/contact/**
+            - id: placement-service
+              uri: ${PLACEMENT_SERVICE_URL:http://localhost:8087}
+              predicates:
+                - Path=/api/placements/**,/api/admin/placements/**
+            - id: ai-service
+              uri: ${AI_SERVICE_URL:http://localhost:8088}
+              predicates:
+                - Path=/api/ai/**
+
+learnify:
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    trusted-proxies: ${TRUSTED_PROXIES:0}
+    per-minute: 1200
+    rules:
+      - name: sign-in
+        per-minute: 60
+        paths: [/api/auth/login, /api/auth/register, /api/auth/password/forgot, /api/auth/password/reset]
+      - name: contact
+        per-minute: 10
+        paths: [/api/contact]
 
 management:
   endpoints:

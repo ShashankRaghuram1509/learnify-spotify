@@ -12,6 +12,7 @@ import com.learnify.user.auth.AuthDtos.RegisterRequest;
 import com.learnify.user.domain.User;
 import com.learnify.user.domain.UserRepository;
 import com.learnify.user.user.UserDtos.UserResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Set;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +31,8 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final OutboxService outbox;
+    private final LoginThrottle loginThrottle;
+    private final TransactionTemplate tx;
 
     /** Hash checked when the email is unknown, so response time does not reveal which emails exist. */
     private String dummyHash;
@@ -52,20 +56,31 @@ public class AuthService {
         return user;
     }
 
-    @Transactional
+    /** The slow password check runs outside the transaction; the account is then locked and checked again. */
     public AuthResponse login(LoginRequest request) {
-        User user = users.findByEmailIgnoreCase(normalizeEmail(request.email())).orElse(null);
-        if (user == null) {
-            passwordEncoder.matches(request.password(), dummyHash());
+        String email = normalizeEmail(request.email());
+        loginThrottle.requireAllowed(email);
+        User found = users.findByEmailIgnoreCase(email).orElse(null);
+        String hash = found == null ? dummyHash() : found.getPasswordHash();
+        if (!matches(request.password(), hash) || found == null) {
+            loginThrottle.recordFailure(email);
             throw ApiException.unauthorized("Invalid email or password");
         }
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw ApiException.unauthorized("Invalid email or password");
-        }
-        if (!user.isEnabled()) {
-            throw ApiException.forbidden("This account has been disabled");
-        }
-        return toResponse(user, tokenService.issue(user));
+        loginThrottle.clear(email);
+        return tx.execute(status -> {
+            User user = users.findForUpdate(found.getId())
+                    .filter(u -> u.getPasswordHash().equals(hash))
+                    .orElseThrow(() -> ApiException.unauthorized("Invalid email or password"));
+            if (!user.isEnabled()) {
+                throw ApiException.forbidden("This account has been disabled");
+            }
+            return toResponse(user, tokenService.issue(user));
+        });
+    }
+
+    private boolean matches(String password, String hash) {
+        return password.getBytes(StandardCharsets.UTF_8).length <= ValidPassword.Validator.MAX_BYTES
+                && passwordEncoder.matches(password, hash);
     }
 
     public AuthResponse refresh(String refreshToken) {

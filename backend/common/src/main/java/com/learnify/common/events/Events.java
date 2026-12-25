@@ -19,9 +19,13 @@ public final class Events {
     public static final String DEAD_LETTER_EXCHANGE = "learnify.events.dlx";
 
     public static final String USER_REGISTERED = "user.registered";
+    public static final String USER_DELETED = "user.deleted";
     public static final String PAYMENT_COMPLETED = "payment.completed";
     public static final String SUBMISSION_GRADED = "submission.graded";
     public static final String COURSE_COMPLETED = "course.completed";
+    public static final String PAYMENT_REFUNDED = "payment.refunded";
+    public static final String PASSWORD_RESET_REQUESTED = "password.reset.requested";
+    public static final String NOTIFICATION_REQUESTED = "notification.requested";
 
     private Events() {
     }

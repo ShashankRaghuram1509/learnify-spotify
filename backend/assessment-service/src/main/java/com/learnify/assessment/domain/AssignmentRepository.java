@@ -3,6 +3,7 @@ package com.learnify.assessment.domain;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,5 +19,5 @@ public interface AssignmentRepository extends JpaRepository<Assignment, UUID> {
 
     List<Assignment> findByTeacherIdOrderByCreatedAtDesc(UUID teacherId);
 
-    List<Assignment> findAllByOrderByCreatedAtDesc();
+    List<Assignment> findAllByOrderByCreatedAtDesc(Limit limit);
 }

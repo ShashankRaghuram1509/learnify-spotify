@@ -63,7 +63,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO lessons (id, module_id, title, content_type, content_url, content_text, duration_minutes, position) VALUES
     ('40000000-0000-4000-8000-000000000111', '30000000-0000-4000-8000-000000000011',
      'Course trailer (sample video)', 'video',
-     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', NULL, 10, 0),
+     'https://media.w3.org/2010/05/bunny/trailer.mp4', NULL, 10, 0),
     ('40000000-0000-4000-8000-000000000112', '30000000-0000-4000-8000-000000000011',
      'What Spring Boot gives you', 'text', NULL, $$# What Spring Boot gives you
 
@@ -127,7 +127,7 @@ Invalid requests are rejected with **400 Bad Request** before your code runs. Pu
 
     ('40000000-0000-4000-8000-000000000211', '30000000-0000-4000-8000-000000000021',
      'Welcome (sample video)', 'video',
-     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4', NULL, 10, 0),
+     'https://media.w3.org/2010/05/sintel/trailer.mp4', NULL, 10, 0),
     ('40000000-0000-4000-8000-000000000212', '30000000-0000-4000-8000-000000000021',
      'How Expo builds Android and iPhone apps', 'text', NULL, $$# How Expo builds Android and iPhone apps
 
@@ -209,7 +209,7 @@ df.groupby("course")["score"].mean()
 Most analysis is a chain of these steps: load, filter, group and summarise.$$, 10, 1),
     ('40000000-0000-4000-8000-000000000421', '30000000-0000-4000-8000-000000000042',
      'Exploring a dataset (sample video)', 'video',
-     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', NULL, 10, 0),
+     'https://media.w3.org/2010/05/bunny/trailer.mp4', NULL, 10, 0),
     ('40000000-0000-4000-8000-000000000422', '30000000-0000-4000-8000-000000000042',
      'Cleaning and summarising data', 'text', NULL, $$# Cleaning and summarising data
 
@@ -245,3 +245,7 @@ INSERT INTO course_resources (id, course_id, title, description, resource_type, 
     ('50000000-0000-4000-8000-000000000031', '20000000-0000-4000-8000-000000000003', 'AWS Free Tier',
      'Services you can try at no cost while you learn.', 'link', 'https://aws.amazon.com/free/', 0)
 ON CONFLICT DO NOTHING;
+
+-- The sample videos used before are no longer public.
+UPDATE lessons SET content_url = 'https://media.w3.org/2010/05/bunny/trailer.mp4'
+WHERE content_url LIKE 'https://commondatastorage.googleapis.com/gtv-videos-bucket/%';

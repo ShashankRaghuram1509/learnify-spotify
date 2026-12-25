@@ -21,6 +21,11 @@ public class SimulatedProvider implements PaymentProvider {
     }
 
     @Override
+    public void refund(Payment payment) {
+        // No money moved, so there is nothing to send back.
+    }
+
+    @Override
     public String verify(Payment payment, CompletionRequest request) {
         return "sim_pay_" + UUID.randomUUID().toString().replace("-", "").substring(0, 14);
     }
