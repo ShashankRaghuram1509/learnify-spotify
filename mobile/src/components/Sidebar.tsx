@@ -99,10 +99,10 @@ export function Sidebar() {
     <View
       role="navigation"
       aria-label="Main"
-      style={{ width: SIDEBAR_WIDTH, backgroundColor: colors.surface, paddingTop: insets.top + 20, paddingBottom: insets.bottom + spacing.md }}
+      style={{ width: SIDEBAR_WIDTH, backgroundColor: colors.nav, paddingTop: insets.top + 20, paddingBottom: insets.bottom + spacing.md }}
     >
       <Pressable onPress={() => open({ href: '/', tab: true })} accessibilityRole="link" accessibilityLabel="Learnify, home" style={{ paddingHorizontal: 22, paddingBottom: 20 }}>
-        <Wordmark size={34} />
+        <Wordmark size={36} onInk />
       </Pressable>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: spacing.md, gap: 22 }} showsVerticalScrollIndicator={false}>
         {PLACES[role].map((group, i) => (
@@ -129,15 +129,15 @@ export function Sidebar() {
             gap: 10,
             padding: 10,
             borderRadius: radius.md,
-            backgroundColor: path === '/profile' || state.pressed || isHovered(state) ? colors.surfaceMuted : 'transparent',
+            backgroundColor: path === '/profile' || state.pressed || isHovered(state) ? colors.navHover : 'transparent',
           })}
         >
           <Avatar name={user.fullName} uri={user.avatarUrl} size={38} />
           <View style={{ flex: 1 }}>
-            <Txt variant="smallStrong" numberOfLines={1}>
+            <Txt variant="smallStrong" color={colors.onNav} numberOfLines={1}>
               {user.fullName}
             </Txt>
-            <Txt variant="caption" muted>
+            <Txt variant="caption" color={colors.onNavMuted}>
               Profile and settings
             </Txt>
           </View>
@@ -149,7 +149,7 @@ export function Sidebar() {
 
 function Item({ place, here, count }: { place: Place; here: boolean; count: number }) {
   const { colors } = useTheme();
-  const fg = here ? colors.onHighlight : colors.text;
+  const fg = here ? colors.onHighlight : colors.onNav;
   return (
     <Pressable
       onPress={() => open(place)}
@@ -163,11 +163,11 @@ function Item({ place, here, count }: { place: Place; here: boolean; count: numb
         height: 42,
         paddingHorizontal: spacing.md,
         borderRadius: 10,
-        backgroundColor: !here && (state.pressed || isHovered(state)) ? colors.surfaceMuted : 'transparent',
+        backgroundColor: !here && (state.pressed || isHovered(state)) ? colors.navHover : 'transparent',
       })}
     >
       {here ? <HighlightStroke /> : null}
-      <Ionicons name={place.icon} size={20} color={here ? fg : colors.textMuted} />
+      <Ionicons name={place.icon} size={20} color={here ? fg : colors.onNavMuted} />
       <Txt variant={here ? 'bodyStrong' : 'body'} color={fg} style={{ flex: 1 }} numberOfLines={1}>
         {place.label}
       </Txt>

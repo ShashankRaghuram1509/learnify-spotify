@@ -5,7 +5,8 @@ import { View } from 'react-native';
 
 import { Markdown } from '@/components/Markdown';
 import { AttachmentButton, GradeCard } from '@/components/assessment';
-import { Badge, Banner, Button, Card, column, ErrorState, Field, FileName, Loading, ProgressBar, Row, Screen, SectionHeader, Txt } from '@/components/ui';
+import { PaperPlane } from '@/components/moments';
+import { Badge, Banner, Button, Card, column, EmptyState, ErrorState, Field, FileName, Loading, ProgressBar, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { loadDraft, removeDraft, saveDraft } from '@/lib/drafts';
@@ -33,6 +34,7 @@ export default function AssignmentScreen() {
   const [uploading, setUploading] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
 
   // An answer in progress stays on this device until it is submitted.
   const draftId = `assignment.${id}`;
@@ -54,6 +56,7 @@ export default function AssignmentScreen() {
     setLink(latest?.linkUrl ?? '');
     setFile(null);
     setRemoveFile(false);
+    setSent(false);
     setEditing(true);
   };
 
@@ -66,7 +69,7 @@ export default function AssignmentScreen() {
         ...(file ? { fileKey: file.key } : removeFile ? { fileKey: '' } : {}),
       }),
     onSuccess: () => {
-      toast.success('Handed in');
+      setSent(true);
       setContent('');
       setLink('');
       removeDraft(draftId);
@@ -164,6 +167,8 @@ export default function AssignmentScreen() {
       {!student ? (
         <Button title="See the answers" icon="people-outline" onPress={() => router.push(`/teach/submissions/${a.id}`)} />
       ) : null}
+
+      {sent ? <EmptyState art={<PaperPlane size={250} />} title="Your answer is handed in" message="Your instructor will grade it. Your marks show up under Tasks." /> : null}
 
       {latest ? (
         <>

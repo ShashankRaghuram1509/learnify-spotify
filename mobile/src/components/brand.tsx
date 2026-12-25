@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import Svg, { Defs, Line, Path, Pattern, Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import { fonts, useTheme } from '@/theme';
 
@@ -21,30 +21,25 @@ export function useReducedMotion(): boolean {
   return reduced;
 }
 
-/** An SVG pattern needs an id of its own on every use, without the characters React puts in. */
-function usePatternId() {
-  return `p${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-}
-
 // ---------- The mark ----------
 
 /** The app's sign: an L whose foot is a stroke of the highlighter. */
-export function Logo({ size = 40 }: { size?: number }) {
+export function Logo({ size = 40, onInk }: { size?: number; /** White, for a coloured ground. */ onInk?: boolean }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel="Learnify">
-      <Rect width="100" height="100" rx="24" fill="#1B3FD6" />
-      <Path d="M30 19 H47 V66 H30 Z" fill="#FFFFFF" />
+      <Rect width="100" height="100" rx="24" fill={onInk ? '#FFFFFF' : '#1B3FD6'} />
+      <Path d="M30 19 H47 V66 H30 Z" fill={onInk ? '#1B3FD6' : '#FFFFFF'} />
       <Path d="M22 61 L78 57 L82 62 L79 77 L25 80 L20 74 Z" fill="#FFE03D" />
     </Svg>
   );
 }
 
-export function Wordmark({ size = 34, color }: { size?: number; color?: string }) {
+export function Wordmark({ size = 34, onInk }: { size?: number; onInk?: boolean }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.3 }}>
-      <Logo size={size} />
-      <Text style={{ fontFamily: fonts.display, fontSize: size * 0.72, lineHeight: size * 0.95, letterSpacing: -0.5, color: color ?? colors.text }}>
+      <Logo size={size} onInk={onInk} />
+      <Text style={{ fontFamily: fonts.display, fontSize: size * 0.72, lineHeight: size * 0.95, letterSpacing: -0.5, color: onInk ? '#FFFFFF' : colors.text }}>
         Learnify
       </Text>
     </View>
@@ -141,9 +136,24 @@ export function ProgressStroke({ value, height = 10, onHero }: { value: number; 
 
 // ---------- The red pen ----------
 
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+/** Longer than the ring in the units of its drawing. */
+const RING = 340;
+
 /** A mark in the teacher's handwriting; `circled` draws the ring around it, as on a corrected paper. */
 export function Mark({ marks, total, size = 20, circled }: { marks: number | null | undefined; total: number | null | undefined; size?: number; circled?: boolean }) {
   const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const [drawn] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduced) {
+      drawn.setValue(1);
+      return;
+    }
+    const animation = Animated.timing(drawn, { toValue: 1, duration: 700, delay: 350, easing: Easing.inOut(Easing.quad), useNativeDriver: false });
+    animation.start();
+    return () => animation.stop();
+  }, [drawn, reduced]);
   const text = (
     <Text
       style={{ fontFamily: fonts.pen, fontSize: size, lineHeight: size * 1.5, color: colors.danger }}
@@ -156,98 +166,18 @@ export function Mark({ marks, total, size = 20, circled }: { marks: number | nul
   return (
     <View style={{ alignSelf: 'flex-start', paddingHorizontal: size * 0.75, paddingVertical: size * 0.18, transform: [{ rotate: '-4deg' }] }}>
       <Svg width="100%" height="100%" viewBox="0 0 120 70" preserveAspectRatio="none" style={StyleSheet.absoluteFill} aria-hidden>
-        <Path
+        <AnimatedPath
           d="M76 7 C104 7 117 20 115 37 C112 57 84 66 55 64 C25 62 4 51 6 32 C8 13 38 3 88 9"
           stroke={colors.danger}
           strokeWidth={2.4}
           strokeLinecap="round"
           fill="none"
+          strokeDasharray={[RING, RING]}
+          strokeDashoffset={drawn.interpolate({ inputRange: [0, 1], outputRange: [RING, 0] })}
         />
       </Svg>
       {text}
     </View>
-  );
-}
-
-// ---------- Paper ----------
-
-/** Ruled exercise-book paper with its red margin, as a background. */
-export function RuledPaper({ gap = 32, offset = 0, margin }: { gap?: number; offset?: number; margin?: number }) {
-  const { colors } = useTheme();
-  const id = usePatternId();
-  return (
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
-      <Defs>
-        <Pattern id={id} patternUnits="userSpaceOnUse" width={gap} height={gap} y={offset}>
-          <Line x1={0} y1={gap - 0.5} x2={gap} y2={gap - 0.5} stroke={colors.rule} strokeWidth={1} />
-        </Pattern>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`} />
-      {margin != null ? <Rect x={margin} y={0} width={1.5} height="100%" fill={colors.margin} /> : null}
-    </Svg>
-  );
-}
-
-const RULINGS = ['lines', 'squares', 'copy', 'dots', 'graph', 'hatch'] as const;
-export type Ruling = (typeof RULINGS)[number];
-
-export function rulingFor(seed: number): Ruling {
-  return RULINGS[seed % RULINGS.length];
-}
-
-/** The printed pattern of an exercise book cover: lines, squares, four-line copy, dots, graph or hatching. */
-export function CoverPattern({ ruling, scale = 1 }: { ruling: Ruling; scale?: number }) {
-  const id = usePatternId();
-  const ink = 'rgba(255,255,255,0.26)';
-  const faint = 'rgba(255,255,255,0.14)';
-  const s = (n: number) => n * scale;
-  const size = { lines: 14, squares: 16, copy: 34, dots: 14, graph: 40, hatch: 12 }[ruling] * scale;
-  let shapes: ReactNode;
-  switch (ruling) {
-    case 'lines':
-      shapes = <Line x1={0} y1={s(7)} x2={size} y2={s(7)} stroke={ink} strokeWidth={s(1.2)} />;
-      break;
-    case 'squares':
-      shapes = <Path d={`M0 0 H${size} M0 0 V${size}`} stroke={ink} strokeWidth={s(2)} />;
-      break;
-    case 'copy':
-      shapes = (
-        <>
-          <Line x1={0} y1={s(6)} x2={size} y2={s(6)} stroke={ink} strokeWidth={s(1.4)} />
-          <Line x1={0} y1={s(12)} x2={size} y2={s(12)} stroke={faint} strokeWidth={s(1.4)} />
-          <Line x1={0} y1={s(18)} x2={size} y2={s(18)} stroke={faint} strokeWidth={s(1.4)} />
-          <Line x1={0} y1={s(24)} x2={size} y2={s(24)} stroke={ink} strokeWidth={s(1.4)} />
-        </>
-      );
-      break;
-    case 'dots':
-      shapes = <Rect x={s(5)} y={s(5)} width={s(3)} height={s(3)} rx={s(1.5)} fill={ink} />;
-      break;
-    case 'graph':
-      shapes = (
-        <>
-          <Path
-            d={[1, 2, 3, 4].map((i) => `M0 ${(size / 5) * i} H${size} M${(size / 5) * i} 0 V${size}`).join(' ')}
-            stroke={faint}
-            strokeWidth={s(1)}
-          />
-          <Path d={`M0 0 H${size} M0 0 V${size}`} stroke={ink} strokeWidth={s(2.4)} />
-        </>
-      );
-      break;
-    case 'hatch':
-      shapes = <Path d={`M0 ${size} L${size} 0 M${-size / 4} ${size / 4} L${size / 4} ${-size / 4} M${size * 0.75} ${size * 1.25} L${size * 1.25} ${size * 0.75}`} stroke={ink} strokeWidth={s(1.6)} />;
-      break;
-  }
-  return (
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
-      <Defs>
-        <Pattern id={id} patternUnits="userSpaceOnUse" width={size} height={size}>
-          {shapes}
-        </Pattern>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
   );
 }
 

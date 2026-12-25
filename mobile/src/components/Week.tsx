@@ -27,7 +27,7 @@ const keyOf = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
  * The next seven days, with a dot for everything that is due or planned. Tapping a day shows that day only.
  * What is overdue stays at the top of the list until it is done.
  */
-export function Week({ items, empty }: { items: WeekItem[]; empty: string }) {
+export function Week({ items, anytime = [], empty }: { items: WeekItem[]; /** Open work without a date. */ anytime?: Omit<WeekItem, 'at'>[]; empty: string }) {
   const { colors } = useTheme();
   const [selected, setSelected] = useState<string | null>(null);
   const today = new Date();
@@ -40,8 +40,8 @@ export function Week({ items, empty }: { items: WeekItem[]; empty: string }) {
   const shown = selected ? soon.filter((item) => keyOf(new Date(item.at)) === selected) : soon.slice(0, 5);
   const color: Partial<Record<Tone, string>> = { primary: colors.primary, info: colors.info, warning: colors.warning, danger: colors.danger };
   return (
-    <Card padded={false} style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 6 }}>
-      <View style={{ flexDirection: 'row' }}>
+    <Card padded={false} style={{ flexGrow: 1, paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
         {days.map((d, i) => {
           const key = keyOf(d);
           const here = soon.filter((item) => keyOf(new Date(item.at)) === key);
@@ -56,24 +56,25 @@ export function Week({ items, empty }: { items: WeekItem[]; empty: string }) {
               style={(state) => ({
                 flex: 1,
                 alignItems: 'center',
-                paddingVertical: 8,
-                gap: 3,
+                paddingTop: 10,
+                paddingBottom: 8,
+                gap: 2,
                 borderRadius: 10,
-                backgroundColor: on || state.pressed || isHovered(state) ? colors.surfaceMuted : 'transparent',
+                borderWidth: 2,
+                borderColor: on ? colors.primary : 'transparent',
+                backgroundColor: i === 0 ? 'transparent' : state.pressed || isHovered(state) ? colors.primarySoft : colors.surfaceMuted,
               })}
             >
-              <Txt variant="caption" muted>
+              {i === 0 ? <HighlightStroke /> : null}
+              <Txt variant="caption" color={i === 0 ? colors.onHighlight : colors.textMuted}>
                 {d.toLocaleDateString('en-IN', { weekday: 'short' })}
               </Txt>
-              <View style={{ minWidth: 34, height: 30, alignItems: 'center', justifyContent: 'center' }}>
-                {i === 0 ? <HighlightStroke /> : null}
-                <Txt color={i === 0 ? colors.onHighlight : colors.text} style={{ fontFamily: fonts.heading, fontSize: 19, lineHeight: 24 }}>
-                  {d.getDate()}
-                </Txt>
-              </View>
+              <Txt color={i === 0 ? colors.onHighlight : colors.text} style={{ fontFamily: fonts.display, fontSize: 27, lineHeight: 32, letterSpacing: -0.6 }}>
+                {d.getDate()}
+              </Txt>
               <View style={{ flexDirection: 'row', gap: 3, height: 7, alignItems: 'center' }}>
                 {here.slice(0, 3).map((item) => (
-                  <View key={item.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color[item.tone] ?? colors.primary }} />
+                  <View key={item.key} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: i === 0 ? colors.onHighlight : (color[item.tone] ?? colors.primary) }} />
                 ))}
               </View>
             </Pressable>
@@ -101,6 +102,11 @@ export function Week({ items, empty }: { items: WeekItem[]; empty: string }) {
             ) : null}
           </View>
         ) : null}
+        {!selected
+          ? anytime.slice(0, Math.max(0, 4 - shown.length)).map((item) => (
+              <ListRow key={item.key} icon={item.icon} tone={item.tone} title={item.title} subtitle={item.detail} onPress={() => router.push(item.href)} />
+            ))
+          : null}
         {!selected && soon.length > shown.length ? (
           <Txt variant="small" muted style={{ paddingVertical: spacing.sm }}>
             {soon.length - shown.length} more this week. Tap a day to see them.

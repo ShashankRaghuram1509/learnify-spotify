@@ -2,15 +2,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Scene } from '@/components/art';
 import { HighlightStroke } from '@/components/brand';
-import { Button, Card, column, ErrorState, Loading, Row, Screen, Txt } from '@/components/ui';
+import { Button, column, ErrorState, Loading, Row, Screen, Txt } from '@/components/ui';
 import { useUser } from '@/lib/auth';
 import { checkout } from '@/lib/checkout';
 import { useToast } from '@/lib/feedback';
 import { date, money } from '@/lib/format';
 import { useContentWidth } from '@/lib/layout';
 import { usePlans } from '@/lib/queries';
-import { radius, spacing, useTheme } from '@/theme';
+import { fonts, inks, radius, spacing, useTheme } from '@/theme';
 
 export default function PlansScreen() {
   const user = useUser();
@@ -47,61 +48,56 @@ export default function PlansScreen() {
         </Txt>
       </View>
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: spacing.lg }}>
-        {plans.data.map((plan) => {
+        {plans.data.map((plan, n) => {
           const current = sub.active && sub.tier?.toLowerCase() === plan.name.toLowerCase();
-          // The most popular plan is the dark block.
-          const dark = plan.popular;
-          const fg = dark ? colors.onHero : colors.text;
-          const soft = dark ? colors.onHeroMuted : colors.textMuted;
+          const world = [inks.lagoon, inks.plum, inks.tomato, inks.jade][n % 4];
           return (
-            <Card
-              key={plan.name}
-              style={[{ flex: wide ? 1 : undefined, gap: spacing.lg, padding: 22, borderRadius: radius.xl }, dark && { backgroundColor: colors.hero, borderColor: colors.hero }]}
-            >
-              <View style={{ gap: 2 }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Txt variant="h2" color={fg}>
-                    {plan.name}
-                  </Txt>
-                  {current ? (
-                    <View style={{ paddingHorizontal: 9, paddingVertical: 3 }}>
-                      <HighlightStroke />
-                      <Txt variant="caption" color={colors.onHighlight}>
-                        Your plan
-                      </Txt>
-                    </View>
-                  ) : plan.popular ? (
-                    <Txt variant="caption" color={soft}>
-                      Most popular
-                    </Txt>
-                  ) : null}
-                </Row>
-                <Row gap={6} style={{ alignItems: 'baseline' }}>
-                  <Txt variant="display" color={fg} style={{ fontSize: 40, lineHeight: 46 }}>
-                    {money(plan.price, plan.currency)}
-                  </Txt>
-                  <Txt color={soft}>a year</Txt>
-                </Row>
+            <View key={plan.name} style={{ flex: wide ? 1 : undefined, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: world.base }}>
+              <View style={{ height: 118, overflow: 'hidden' }}>
+                <Scene scene="tiles" world={world} seed={[4, 14, 22, 30][n % 4]} />
               </View>
-              <View style={{ gap: 10, flexGrow: 1 }}>
-                {plan.features.map((feature) => (
-                  <Row key={feature} gap={spacing.sm} style={{ alignItems: 'flex-start' }}>
-                    <Ionicons name="checkmark" size={20} color={dark ? colors.onHero : colors.success} />
-                    <Txt color={fg} style={{ flex: 1 }}>
-                      {feature}
+              <View style={{ padding: 22, gap: spacing.lg, flexGrow: 1 }}>
+                <View style={{ gap: 2 }}>
+                  <Row style={{ justifyContent: 'space-between', minHeight: 30 }}>
+                    <Txt variant="h2" color="#FFFFFF">
+                      {plan.name}
                     </Txt>
+                    {current || plan.popular ? (
+                      <View style={{ paddingHorizontal: 9, paddingVertical: 3 }}>
+                        {current ? <HighlightStroke /> : null}
+                        <Txt variant="smallStrong" color={current ? colors.onHighlight : '#FFFFFF'}>
+                          {current ? 'Your plan' : 'Most popular'}
+                        </Txt>
+                      </View>
+                    ) : null}
                   </Row>
-                ))}
+                  <Row gap={6} style={{ alignItems: 'baseline' }}>
+                    <Txt color="#FFFFFF" style={{ fontFamily: fonts.display, fontSize: 54, lineHeight: 58, letterSpacing: -1.6 }}>
+                      {money(plan.price, plan.currency)}
+                    </Txt>
+                    <Txt color={world.pale}>a year</Txt>
+                  </Row>
+                </View>
+                <View style={{ gap: 10, flexGrow: 1 }}>
+                  {plan.features.map((feature) => (
+                    <Row key={feature} gap={spacing.sm} style={{ alignItems: 'flex-start' }}>
+                      <Ionicons name="checkmark" size={20} color="#FFFFFF" />
+                      <Txt color="#FFFFFF" style={{ flex: 1 }}>
+                        {feature}
+                      </Txt>
+                    </Row>
+                  ))}
+                </View>
+                <Button
+                  title={current ? 'Renew for a year' : `Choose ${plan.name}`}
+                  variant={plan.popular ? 'highlight' : 'onInk'}
+                  size="lg"
+                  loading={buying === plan.name}
+                  disabled={!!buying && buying !== plan.name}
+                  onPress={() => buy(plan.name)}
+                />
               </View>
-              <Button
-                title={current ? 'Renew for a year' : `Choose ${plan.name}`}
-                variant={dark ? 'highlight' : 'secondary'}
-                size="lg"
-                loading={buying === plan.name}
-                disabled={!!buying && buying !== plan.name}
-                onPress={() => buy(plan.name)}
-              />
-            </Card>
+            </View>
           );
         })}
       </View>

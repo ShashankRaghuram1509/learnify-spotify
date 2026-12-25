@@ -17,7 +17,7 @@ function icon(active: IconName, inactive: IconName) {
     return (
       <View style={{ width: 52, height: 30, alignItems: 'center', justifyContent: 'center' }}>
         {focused ? <HighlightStroke /> : null}
-        <Ionicons name={focused ? active : inactive} size={22} color={focused ? colors.onHighlight : colors.textMuted} />
+        <Ionicons name={focused ? active : inactive} size={22} color={focused ? colors.onHighlight : colors.onNavMuted} />
       </View>
     );
   };
@@ -33,12 +33,12 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.text,
-        tabBarInactiveTintColor: colors.textMuted,
+        tabBarActiveTintColor: colors.onNav,
+        tabBarInactiveTintColor: colors.onNavMuted,
         // On a wide window the sidebar takes over.
         tabBarStyle: {
           display: width >= WIDE ? 'none' : 'flex',
-          backgroundColor: colors.surface,
+          backgroundColor: colors.nav,
           borderTopWidth: 0,
           elevation: 0,
           height: 66 + insets.bottom,
@@ -48,7 +48,7 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontFamily: fonts.strong, fontSize: 11.5, lineHeight: 16 },
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
-        headerTitleStyle: { fontFamily: fonts.display, fontSize: 27, letterSpacing: -0.4 },
+        headerTitleStyle: { fontFamily: fonts.display, fontSize: 32, letterSpacing: -0.8 },
         headerTitleAlign: 'left',
         headerShadowVisible: false,
         sceneStyle: { backgroundColor: colors.background },

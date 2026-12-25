@@ -3,10 +3,10 @@ import { useSyncExternalStore } from 'react';
 import { Appearance, Platform, type TextStyle, useColorScheme } from 'react-native';
 
 /**
- * The palette is a student's pencil case: every colour is a pen with one job.
+ * The colours of the app around the printed covers (see `inks`). Every one is a pen with one job.
  *
  * - primary: blue ink. What you can do: buttons, links, open work.
- * - highlight: the highlighter. Marks your place, in the app and in a course. Nothing else is yellow.
+ * - highlight: the highlighter. Marks your place, in the app and in a course, and the one main button on a cover.
  * - danger: the red pen. Missed deadlines, errors, and the marks a teacher gives.
  * - success: the green tick. Finished, passed, paid.
  *
@@ -41,9 +41,11 @@ const light = {
   onHero: '#FFFFFF',
   onHeroMuted: '#B4BDE0',
   heroLine: 'rgba(180, 189, 224, 0.28)',
-  /** Ruled paper. */
-  rule: '#CBD7F3',
-  margin: '#F2A3B0',
+  /** The cloth binding: the places of the app, beside or below the page. */
+  nav: '#12183A',
+  navHover: '#232C5C',
+  onNav: '#FFFFFF',
+  onNavMuted: '#B4BDE0',
   overlay: 'rgba(18, 24, 58, 0.5)',
 };
 
@@ -75,8 +77,10 @@ const dark: typeof light = {
   onHero: '#FFFFFF',
   onHeroMuted: '#C3CBF0',
   heroLine: 'rgba(195, 203, 240, 0.28)',
-  rule: '#243064',
-  margin: '#7A3A5C',
+  nav: '#080C22',
+  navHover: '#1B2450',
+  onNav: '#FFFFFF',
+  onNavMuted: '#A6B0D4',
   overlay: 'rgba(5, 8, 24, 0.7)',
 };
 
@@ -105,9 +109,9 @@ export const fonts = {
 } as const;
 
 export const typography = {
-  display: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, letterSpacing: -0.6 },
-  title: { fontFamily: fonts.heading, fontSize: 26, lineHeight: 31, letterSpacing: -0.4 },
-  h2: { fontFamily: fonts.heading, fontSize: 21, lineHeight: 26, letterSpacing: -0.2 },
+  display: { fontFamily: fonts.display, fontSize: 40, lineHeight: 42, letterSpacing: -1 },
+  title: { fontFamily: fonts.display, fontSize: 29, lineHeight: 32, letterSpacing: -0.6 },
+  h2: { fontFamily: fonts.display, fontSize: 24, lineHeight: 28, letterSpacing: -0.4 },
   h3: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 23, letterSpacing: -0.1 },
   body: { fontFamily: fonts.body, fontSize: 15.5, lineHeight: 23 },
   bodyStrong: { fontFamily: fonts.strong, fontSize: 15.5, lineHeight: 22 },
@@ -118,8 +122,30 @@ export const typography = {
 
 export type TextVariant = keyof typeof typography;
 
-/** Colours of exercise book covers. A course always gets the same one, chosen by its id. */
-export const coverColors = ['#2443C9', '#1F6B52', '#A63A29', '#6C2E6E', '#1B6F82', '#9A6B34', '#3E4A6B', '#B03A63'] as const;
+/** The inks one cover is printed with. White text on `base` and on `deep` has a contrast of at least 4.5:1. */
+export interface World {
+  base: string;
+  deep: string;
+  /** The warm accent, a light tint of the base, nearly white, and a second accent. */
+  hot: string;
+  soft: string;
+  pale: string;
+  alt: string;
+}
+
+/** A course always gets the same inks, chosen by its id. They are print, so they stay the same in the dark theme. */
+export const inks = {
+  cobalt: { base: '#2743D8', deep: '#141C6B', hot: '#FF7A5C', soft: '#8FA8FF', pale: '#EEF1FF', alt: '#17C3A5' },
+  jade: { base: '#0B6E57', deep: '#063B33', hot: '#FF9A6B', soft: '#6FD9B2', pale: '#E6FBF2', alt: '#F4B7D6' },
+  tomato: { base: '#C93824', deep: '#6B1220', hot: '#FFB48F', soft: '#FF8A72', pale: '#FFF0EA', alt: '#2B2F86' },
+  plum: { base: '#6A2C9C', deep: '#2F0F52', hot: '#FF7FA6', soft: '#B98CF2', pale: '#F6EEFF', alt: '#FFA65C' },
+  lagoon: { base: '#0A6F8A', deep: '#06364A', hot: '#FF8B66', soft: '#63CFE0', pale: '#E5FAFF', alt: '#F3B8D0' },
+  rose: { base: '#C42465', deep: '#5C0B34', hot: '#FFA98A', soft: '#FF8FB8', pale: '#FFEAF2', alt: '#2E3AA8' },
+  rust: { base: '#B4460F', deep: '#5A1D05', hot: '#FFC08A', soft: '#F58A4B', pale: '#FFF1E4', alt: '#1D7A74' },
+  ink: { base: '#1C2350', deep: '#0C1130', hot: '#FF7A5C', soft: '#6E84F5', pale: '#E9EDFF', alt: '#2FBFA0' },
+} satisfies Record<string, World>;
+
+export const worlds: World[] = [inks.cobalt, inks.jade, inks.tomato, inks.plum, inks.lagoon, inks.rose, inks.rust];
 
 /** From this width the app has room for the sidebar, which then replaces the tab bar. */
 export const WIDE = 1000;

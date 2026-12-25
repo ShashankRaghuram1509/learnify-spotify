@@ -155,10 +155,10 @@ function CourseForm({ course }: { course: CourseDetail | undefined }) {
       <View style={{ gap: spacing.sm }}>
         <Txt variant="smallStrong">Cover</Txt>
         <Row gap={20} style={{ alignItems: 'flex-start' }}>
-          <Book id={id ?? 'new'} title={form.title || 'New course'} width={136} thumbnailUrl={form.thumbnailUrl || null} />
+          <Book id={id ?? 'new'} title={form.title || 'New course'} width={168} thumbnailUrl={form.thumbnailUrl || null} />
           <View style={{ flex: 1, gap: spacing.sm, alignItems: 'flex-start' }}>
             <Txt variant="small" muted>
-              {form.thumbnailUrl ? 'Your picture fills the cover. The title stays on its label.' : 'Every course gets a cover of its own. You can put a picture on it.'}
+              {form.thumbnailUrl ? 'Your picture takes the place of the drawing.' : 'The drawing follows the words in your title. You can put a picture of your own there instead.'}
             </Txt>
             <Button title={form.thumbnailUrl ? 'Choose another picture' : 'Upload a picture'} icon="image-outline" variant="outline" size="sm" loading={uploading === 'thumbnail'} onPress={() => upload('thumbnail')} />
             {form.thumbnailUrl ? <Button title="Remove the picture" variant="ghost" size="sm" onPress={() => set('thumbnailUrl', '')} /> : null}

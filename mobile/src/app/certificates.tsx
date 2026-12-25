@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { hash, Scene, sceneFor, worldFor } from '@/components/art';
 import { Seal } from '@/components/brand';
 import { Button, column, EmptyState, ErrorState, Loading, Row, Screen, Txt } from '@/components/ui';
 import { useToast } from '@/lib/feedback';
@@ -37,6 +38,7 @@ function CertificateCard({ certificate: c }: { certificate: Certificate }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const ink = palettes.light;
+  const world = worldFor(c.courseId);
   const download = async () => {
     setBusy(true);
     try {
@@ -50,12 +52,17 @@ function CertificateCard({ certificate: c }: { certificate: Certificate }) {
   return (
     <View style={{ gap: spacing.md }}>
       <View style={{ backgroundColor: ink.surface, borderRadius: 4, padding: 10 }}>
-        <View style={{ borderWidth: 2, borderColor: ink.primary, padding: 3 }}>
-          <View style={{ borderWidth: 1, borderColor: ink.rule, paddingHorizontal: spacing.xl, paddingVertical: 28 }}>
-            <Txt variant="h3" color={ink.primary}>
+        <View style={{ borderWidth: 2, borderColor: world.base, padding: 3 }}>
+          <View style={{ height: 172, overflow: 'hidden', backgroundColor: world.base }}>
+            <View style={{ position: 'absolute', right: 0, bottom: 0, width: 172, height: 172, overflow: 'hidden' }}>
+              <Scene scene={sceneFor(c.courseTitle)} world={world} seed={hash(c.courseId)} />
+            </View>
+            <Txt variant="title" color="#FFFFFF" style={{ padding: spacing.xl, maxWidth: '64%' }}>
               Certificate of completion
             </Txt>
-            <Txt variant="display" color={ink.text} style={{ marginTop: 22 }}>
+          </View>
+          <View style={{ paddingHorizontal: spacing.xl, paddingVertical: 28 }}>
+            <Txt variant="display" color={ink.text}>
               {c.studentName}
             </Txt>
             <Txt color={ink.textMuted} style={{ marginTop: 4 }}>

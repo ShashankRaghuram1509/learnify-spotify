@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Mark } from '@/components/brand';
+import { Book } from '@/components/course';
 import { Button, Card, column, EmptyState, ErrorState, ListRow, Loading, ProgressBar, Row, Screen, SectionHeader, StatTile, Txt } from '@/components/ui';
 import { date } from '@/lib/format';
 import { useMyEnrollments, useMyPerformance } from '@/lib/queries';
@@ -39,7 +40,9 @@ export default function ProgressScreen() {
       {list.length ? (
         <Card style={{ gap: spacing.lg }}>
           {list.map((e) => (
-            <View key={e.id} style={{ gap: 4 }}>
+            <Row key={e.id} gap={spacing.lg}>
+              <Book id={e.courseId} title={e.courseTitle ?? 'Course'} label={false} width={50} />
+              <View style={{ flex: 1, gap: 4 }}>
               <Row style={{ justifyContent: 'space-between' }} gap={spacing.md}>
                 <Txt variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>
                   {e.courseTitle ?? 'Course'}
@@ -54,7 +57,8 @@ export default function ProgressScreen() {
                   {e.testProgressBonus}% of it came from tests
                 </Txt>
               ) : null}
-            </View>
+              </View>
+            </Row>
           ))}
         </Card>
       ) : (

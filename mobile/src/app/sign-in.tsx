@@ -3,57 +3,54 @@ import { useRef, useState } from 'react';
 import { ScrollView, type TextInputInstance, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Highlighted, RuledPaper, Wordmark } from '@/components/brand';
-import { Book } from '@/components/course';
+import { WallTile } from '@/components/art';
+import { Highlighted, Wordmark } from '@/components/brand';
+import { LightStatusBar } from '@/components/stage';
 import { Banner, Button, Field, Row, Txt, useKeyboardSpace } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fonts, radius, spacing, typography, useTheme } from '@/theme';
+import { fonts, inks, radius, spacing, typography, useTheme } from '@/theme';
 
-/** The distance between two lines of the paper; the headline is written on them. */
-const LINE = 48;
-
-/** The first page of the exercise book: the headline stands on its lines, with the highlighter over the last one. */
-function Paper({ wide }: { wide: boolean }) {
+/** What there is to learn, as a wall of posters, with the greeting pasted over some of them. */
+function Wall({ width, height }: { width: number; height?: number }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const line = wide ? 68 : LINE;
-  const top = wide ? 0 : insets.top;
-  const type = { fontSize: wide ? 62 : 42, lineHeight: line, letterSpacing: -1 };
-  const margin = wide ? 72 : 34;
-  return (
-    <View style={{ backgroundColor: colors.surface, flex: wide ? 1.15 : undefined, overflow: 'hidden' }}>
-      <RuledPaper gap={line} offset={top} margin={margin} />
-      <View style={{ paddingTop: top, paddingLeft: margin + (wide ? 34 : 18), paddingRight: spacing.lg, paddingBottom: wide ? 0 : line, flex: wide ? 1 : undefined }}>
-        <View style={{ height: line * (wide ? 2 : 1.75), justifyContent: 'center' }}>
-          <Wordmark size={wide ? 42 : 34} />
-        </View>
-        {/* Moves the letters down so their feet touch the printed line. */}
-        <View style={{ marginTop: wide ? line : line * 0.25, transform: [{ translateY: line * 0.14 }] }} accessible accessibilityRole="header" accessibilityLabel="Pick up where you left off">
-          <Txt variant="display" style={type}>
-            Pick up
+  const phone = height === undefined;
+  const columns = phone ? Math.max(4, Math.round(width / 110)) : Math.max(3, Math.round(width / 210));
+  const size = Math.ceil(width / columns);
+  const rows = phone ? 1 : Math.ceil(height / size);
+  // The greeting stands on whole squares, so that it reads as a part of the wall.
+  const across = phone ? columns : Math.min(columns, Math.max(3, Math.ceil(500 / size)));
+  const down = phone ? 0 : Math.ceil(400 / size);
+  const from = phone ? 1 : Math.max(1, Math.floor((rows - down) / 2));
+  const big = Math.min(96, (across * size) / 6.2);
+  const type = phone ? { fontSize: 46, lineHeight: 46, letterSpacing: -1.4 } : { fontSize: big, lineHeight: big, letterSpacing: -big * 0.03 };
+  const greeting = (
+    <View style={{ backgroundColor: inks.cobalt.base, padding: phone ? spacing.xl : 36, paddingBottom: phone ? spacing.xl + radius.xl : 36, justifyContent: 'space-between', gap: spacing.xl, flex: phone ? undefined : 1 }}>
+      <Wordmark size={phone ? 34 : 44} onInk />
+      <View accessible accessibilityRole="header" accessibilityLabel="Pick up where you left off">
+        <Txt color="#FFFFFF" style={[{ fontFamily: fonts.display }, type]}>
+          Pick up
+        </Txt>
+        <Txt color="#FFFFFF" style={[{ fontFamily: fonts.display }, type]}>
+          where you
+        </Txt>
+        <Highlighted delay={900}>
+          <Txt color={colors.onHighlight} style={[{ fontFamily: fonts.display }, type]}>
+            left off
           </Txt>
-          <Txt variant="display" style={type}>
-            where you
-          </Txt>
-          <Highlighted delay={450}>
-            <Txt variant="display" color={colors.onHighlight} style={type}>
-              left off
-            </Txt>
-          </Highlighted>
-        </View>
-        {wide ? (
-          <Txt muted style={{ marginTop: line * 0.6, fontSize: 18, lineHeight: 27, maxWidth: 380 }}>
-            Your courses, tests, marks and certificates, on your phone and your computer.
-          </Txt>
-        ) : null}
+        </Highlighted>
       </View>
-      {wide ? (
-        <View style={{ position: 'absolute', right: -34, bottom: -46, flexDirection: 'row', alignItems: 'flex-end' }} aria-hidden importantForAccessibility="no-hide-descendants">
-          <Book id="cover-5" title="Tests" width={150} style={{ transform: [{ rotate: '-13deg' }, { translateY: 34 }], marginRight: -46 }} />
-          <Book id="cover-0" title="Courses" width={196} style={{ transform: [{ rotate: '7deg' }] }} />
-        </View>
-      ) : null}
+    </View>
+  );
+  return (
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: inks.cobalt.deep, paddingTop: phone ? insets.top : 0 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: columns * size }} aria-hidden importantForAccessibility="no-hide-descendants">
+        {Array.from({ length: columns * rows }, (_, i) => (
+          <WallTile key={i} index={i} size={size} />
+        ))}
+      </View>
+      {phone ? greeting : <View style={{ position: 'absolute', left: 0, top: from * size, width: across * size, height: down * size }}>{greeting}</View>}
     </View>
   );
 }
@@ -63,7 +60,7 @@ export default function SignInScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardSpace();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 900;
   const passwordRef = useRef<TextInputInstance>(null);
   const [email, setEmail] = useState('');
@@ -135,7 +132,8 @@ export default function SignInScreen() {
   if (wide) {
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
-        <Paper wide />
+        <LightStatusBar />
+        <Wall width={Math.round(width * 0.56)} height={height} />
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: spacing.xxl }} keyboardShouldPersistTaps="handled">
           {form}
         </ScrollView>
@@ -145,7 +143,8 @@ export default function SignInScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboard }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-        <Paper wide={false} />
+        <LightStatusBar />
+        <Wall width={width} />
         <View
           style={{
             flex: 1,

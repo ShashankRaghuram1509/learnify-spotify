@@ -8,6 +8,7 @@ import { Platform, View } from 'react-native';
 import { AttachmentButton, GradeCard } from '@/components/assessment';
 import { Mark, ProgressStroke } from '@/components/brand';
 import { Markdown } from '@/components/Markdown';
+import { PaperPlane } from '@/components/moments';
 import { Banner, Button, Card, column, EmptyState, ErrorState, Field, ListRow, Loading, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { api, ApiError, errorMessage, serverNow } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -216,7 +217,8 @@ export default function TestScreen() {
       <Screen contentStyle={column(640)}>
         <Stack.Screen options={{ title: a.title, gestureEnabled: true }} />
         <EmptyState
-          icon={failed ? 'alert-circle-outline' : 'checkmark-done-circle-outline'}
+          icon="alert-circle-outline"
+          art={failed ? undefined : <PaperPlane size={250} />}
           title={failed ? 'Handed in, but this attempt failed' : 'Your test is handed in'}
           message={
             failed

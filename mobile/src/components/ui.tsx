@@ -93,9 +93,12 @@ export function Screen({
   refreshing,
   onRefresh,
   footer,
+  stage,
   contentStyle,
 }: {
   children: ReactNode;
+  /** Printed from edge to edge above the padded content. */
+  stage?: ReactNode;
   scroll?: boolean;
   padded?: boolean;
   refreshing?: boolean;
@@ -108,6 +111,7 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardSpace();
   const padding = padded ? spacing.lg : 0;
+  const inner = [{ padding, paddingBottom: footer ? padding : padding + insets.bottom, gap: spacing.lg }, contentStyle];
   // The action below lines up with the column above it.
   const column = StyleSheet.flatten(contentStyle)?.maxWidth;
   const footerWidth = typeof column === 'number' ? column - 2 * padding : 720;
@@ -115,10 +119,7 @@ export function Screen({
     <View style={{ flex: 1, backgroundColor: colors.background, paddingBottom: keyboard }}>
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[
-            { padding, paddingBottom: footer ? padding : padding + insets.bottom, gap: spacing.lg },
-            contentStyle,
-          ]}
+          contentContainerStyle={stage ? null : inner}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           refreshControl={
@@ -127,7 +128,8 @@ export function Screen({
             ) : undefined
           }
         >
-          {children}
+          {stage}
+          {stage ? <View style={inner}>{children}</View> : children}
         </ScrollView>
       ) : (
         <View style={[{ flex: 1, padding }, contentStyle]}>{children}</View>
@@ -232,7 +234,7 @@ export function Divider() {
 
 // ---------- Buttons ----------
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'highlight';
+type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'highlight' | 'onInk';
 
 function buttonColors(variant: ButtonVariant, c: Palette) {
   switch (variant) {
@@ -246,9 +248,11 @@ function buttonColors(variant: ButtonVariant, c: Palette) {
       return { bg: 'transparent', pressed: c.surfaceMuted, fg: c.primary, border: 'transparent' };
     case 'danger':
       return { bg: c.dangerSoft, pressed: c.surfaceMuted, fg: c.danger, border: 'transparent' };
-    // Only on the dark block that says what to do next.
+    // The one next step on a stage, and beside it whatever else is possible there.
     case 'highlight':
-      return { bg: c.highlight, pressed: '#F2D12B', fg: c.onHighlight, border: 'transparent' };
+      return { bg: c.highlight, pressed: '#FFEB80', fg: c.onHighlight, border: 'transparent' };
+    case 'onInk':
+      return { bg: 'transparent', pressed: 'rgba(0,0,0,0.2)', fg: '#FFFFFF', border: 'rgba(255,255,255,0.65)' };
   }
 }
 
@@ -842,12 +846,15 @@ export function Loading({ label }: { label?: string }) {
 
 export function EmptyState({
   icon = 'sparkles-outline',
+  art,
   title,
   message,
   action,
   onAction,
 }: {
   icon?: IconName;
+  /** A drawing in place of the icon. */
+  art?: ReactNode;
   title: string;
   message?: string;
   action?: string;
@@ -856,7 +863,7 @@ export function EmptyState({
   const { colors } = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.xl, gap: 6 }}>
-      <Ionicons name={icon} size={40} color={colors.primary} style={{ marginBottom: spacing.sm }} />
+      {art ?? <Ionicons name={icon} size={40} color={colors.primary} style={{ marginBottom: spacing.sm }} />}
       <Txt variant="h2" center>
         {title}
       </Txt>

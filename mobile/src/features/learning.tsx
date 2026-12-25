@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 
-import { CourseCardView, EnrollmentRow } from '@/components/course';
+import { CourseBanner, CourseCardView } from '@/components/course';
 import { Button, column, EmptyState, ErrorState, Loading, Row, Screen, SearchBox, Segmented, Txt, useSettled } from '@/components/ui';
 import { plural } from '@/lib/format';
 import { useBookGrid } from '@/lib/layout';
@@ -16,7 +16,7 @@ export function StudentLearning() {
   const all = enrollments.data ?? [];
   const list = all.filter((e) => (tab === 'done' ? !!e.completedAt : !e.completedAt));
   return (
-    <Screen refreshing={enrollments.isRefetching} onRefresh={() => enrollments.refetch()} contentStyle={column(820)}>
+    <Screen refreshing={enrollments.isRefetching} onRefresh={() => enrollments.refetch()} contentStyle={column(1180)}>
       <Segmented
         value={tab}
         onChange={setTab}
@@ -30,7 +30,13 @@ export function StudentLearning() {
       ) : !enrollments.data ? (
         <ErrorState error={enrollments.error} onRetry={() => enrollments.refetch()} />
       ) : list.length ? (
-        list.map((e) => <EnrollmentRow key={e.id} enrollment={e} onPress={() => router.push(`/learn/${e.courseId}`)} />)
+        (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
+            {list.map((e) => (
+              <CourseBanner key={e.id} enrollment={e} onPress={() => router.push(`/learn/${e.courseId}`)} />
+            ))}
+          </View>
+        )
       ) : tab === 'active' ? (
         <EmptyState
           icon="library-outline"
