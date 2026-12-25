@@ -90,9 +90,8 @@ export function Highlighted({ children, delay = 250, style }: { children: ReactN
   }, [reduced, sweep, delay]);
   return (
     <View style={[{ alignSelf: 'flex-start', paddingHorizontal: 7, marginLeft: -7 }, style]}>
-      <Animated.View
-        style={{ position: 'absolute', left: 0, top: '10%', bottom: '8%', width: sweep.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }}
-      >
+      {/* Stretched, not given a width in percent: Android takes that percentage of the whole row, not of the words. */}
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: '10%', bottom: '8%', transformOrigin: 'left center', transform: [{ scaleX: sweep }] }}>
         <HighlightStroke />
       </Animated.View>
       {children}

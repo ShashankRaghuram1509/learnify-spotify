@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { hash, Scene, sceneFor, worldFor } from '@/components/art';
 import { Seal } from '@/components/brand';
@@ -39,6 +39,9 @@ function CertificateCard({ certificate: c }: { certificate: Certificate }) {
   const [busy, setBusy] = useState(false);
   const ink = palettes.light;
   const world = worldFor(c.courseId);
+  // On a phone the drawing and the title are smaller, so that they fit next to each other.
+  const phone = useWindowDimensions().width < 480;
+  const art = phone ? 132 : 172;
   const download = async () => {
     setBusy(true);
     try {
@@ -53,11 +56,11 @@ function CertificateCard({ certificate: c }: { certificate: Certificate }) {
     <View style={{ gap: spacing.md }}>
       <View style={{ backgroundColor: ink.surface, borderRadius: 4, padding: 10 }}>
         <View style={{ borderWidth: 2, borderColor: world.base, padding: 3 }}>
-          <View style={{ height: 172, overflow: 'hidden', backgroundColor: world.base }}>
-            <View style={{ position: 'absolute', right: 0, bottom: 0, width: 172, height: 172, overflow: 'hidden' }}>
+          <View style={{ height: phone ? 140 : 172, overflow: 'hidden', backgroundColor: world.base }}>
+            <View style={{ position: 'absolute', right: 0, bottom: 0, width: art, height: art, overflow: 'hidden' }}>
               <Scene scene={sceneFor(c.courseTitle)} world={world} seed={hash(c.courseId)} />
             </View>
-            <Txt variant="title" color="#FFFFFF" style={{ padding: spacing.xl, maxWidth: '64%' }}>
+            <Txt variant="title" color="#FFFFFF" style={[{ padding: spacing.xl, maxWidth: '64%' }, phone && { fontSize: 20, lineHeight: 24, paddingRight: 0 }]}>
               Certificate of completion
             </Txt>
           </View>
