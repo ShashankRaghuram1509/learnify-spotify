@@ -15,7 +15,6 @@ This is a rebuild of the original Supabase web app as **Java Spring Boot microse
 | [`docker-compose.yml`](docker-compose.yml) | The whole backend on your machine: services, PostgreSQL, RabbitMQ, S3-compatible storage and a test mailbox |
 | [`infra/aws/`](infra/aws) | Terraform for AWS: ECS Fargate, RDS PostgreSQL, Amazon MQ, S3 and CloudFront |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How the services, data, events and files fit together |
-| `src/`, `supabase/`, `.env`, root `package.json` | The original Supabase web app. Nothing uses it any more; it is kept for reference until you delete it |
 
 ## Run it on your machine
 
@@ -45,8 +44,7 @@ docker compose --env-file .env.local up -d
 ```
 
 Use this form every time, also with `--build`: plain `docker compose up` goes back to the defaults. Git ignores
-`.env.local`, so keys are safe there. Never put keys in `.env`: that file belongs to the original web app
-and is committed.
+`.env.local`, so keys are safe there.
 
 **Payments** run in simulated mode locally: the checkout page has a test button and no money moves. To try
 Razorpay's test mode, set `PAYMENTS_PROVIDER=razorpay` and your test keys in `.env.local`.
@@ -192,4 +190,4 @@ events that survive a crash of any service.
 app installed on a phone, Razorpay with your keys, a deployment to your AWS account, email through SES, push
 notifications, and answers from Claude.
 
-The original Supabase app in `src/` and `supabase/` is no longer needed and can be deleted.
+The original Supabase web app was removed once everything had moved over. Its last version is commit `b68c27f`.
