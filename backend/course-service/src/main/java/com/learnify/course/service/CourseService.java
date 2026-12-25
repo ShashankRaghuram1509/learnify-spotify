@@ -29,7 +29,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -42,6 +44,7 @@ public class CourseService {
     private final CourseAccess access;
     private final CourseViews views;
     private final MediaRefs media;
+    private final TransactionTemplate tx;
 
     /**
      * @param premium null for every course, true for premium courses only, false for free courses only
@@ -64,6 +67,8 @@ public class CourseService {
         return PageResponse.of(page, course -> views.card(course, stats.getOrDefault(course.getId(), CourseViews.Stats.EMPTY)));
     }
 
+    /** Checks access with enrollment-service before opening a transaction, so no connection waits for that answer. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public CourseDetail detail(UUID courseId, Optional<AuthUser> user) {
         Course course = access.requireCourse(courseId);
         boolean visible = course.isPublished()
@@ -71,15 +76,15 @@ public class CourseService {
         if (!visible) {
             throw ApiException.notFound("Course not found");
         }
-        return views.detail(course);
+        return tx.execute(status -> views.detail(access.requireCourse(courseId)));
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public CourseContent content(AuthUser user, UUID courseId) {
         Course course = access.requireCourse(courseId);
-        if (!access.canViewContent(user, course)) {
-            throw ApiException.forbidden("Enroll in this course to see its lessons");
-        }
-        return views.content(course, access.canEdit(user, course));
+        access.requireContentAccess(user, course);
+        boolean editor = access.canEdit(user, course);
+        return tx.execute(status -> views.content(access.requireCourse(courseId), editor));
     }
 
     public List<CourseCard> teaching(AuthUser user) {
@@ -161,7 +166,7 @@ public class CourseService {
 
     private static CourseSummary toSummary(Course course, List<UUID> lessonIds) {
         return new CourseSummary(course.getId(), course.getTitle(), course.getTeacherId(), course.getTeacherName(),
-                course.isPremium(), course.getPrice(), course.getThumbnailUrl(), lessonIds);
+                course.isPremium(), course.getPrice(), course.getThumbnailUrl(), lessonIds, course.isPublished());
     }
 
     private static String normalizeQuery(String query) {

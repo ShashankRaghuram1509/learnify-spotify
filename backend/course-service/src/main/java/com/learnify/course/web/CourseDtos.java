@@ -138,7 +138,29 @@ public final class CourseDtos {
             @NotBlank @Size(max = 200) String fileName,
             @NotBlank @Pattern(regexp = "[\\w.+-]+/[\\w.+-]+", message = "must be a MIME type") String contentType,
             @NotBlank @Pattern(regexp = "thumbnail|intro|lesson|resource", message = "must be thumbnail, intro, lesson or resource") String kind,
-            UUID courseId) {
+            UUID courseId,
+            @NotNull Long sizeBytes) {
+    }
+
+    /** A review with the course it is about, for the admin console. */
+    public record AdminReview(UUID id, UUID courseId, String courseTitle, String teacherName, String userName, int rating,
+                              String comment, Instant createdAt) {
+    }
+
+    /** An admin's advice to a course's teacher, optionally prompted by a student review. */
+    public record FeedbackRequest(
+            @NotBlank @Size(max = 4000) String feedbackText,
+            @Size(max = 4000) String improvementSuggestions,
+            @Min(1) @Max(5) Integer rating,
+            UUID reviewId) {
+    }
+
+    public record FeedbackResponse(UUID id, UUID courseId, String courseTitle, UUID reviewId, String adminName, Integer rating,
+                                   String feedbackText, String improvementSuggestions, Instant createdAt) {
+    }
+
+    public record PlatformCourseStats(long courses, long published, long premium, long teachers, long lessons, long reviews,
+                                      double averageRating) {
     }
 
     public record CategoryRequest(@NotBlank @Size(max = 100) String name, @Size(max = 500) String description) {

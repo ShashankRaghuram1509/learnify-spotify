@@ -23,6 +23,13 @@ spring:
     deserialization:
       # Jackson 3 rejects a JSON body that omits a primitive field; treat a missing boolean/number as false/0.
       fail-on-null-for-primitives: false
+      # 7.5 marks must be refused, not silently stored as 7.
+      accept-float-as-int: false
+  task:
+    scheduling:
+      pool:
+        # One slow job (an email server that does not answer) must not delay the outbox publisher.
+        size: 4
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}

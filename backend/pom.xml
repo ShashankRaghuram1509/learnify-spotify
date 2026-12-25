@@ -26,6 +26,9 @@
         <module>enrollment-service</module>
         <module>assessment-service</module>
         <module>payment-service</module>
+        <module>communication-service</module>
+        <module>placement-service</module>
+        <module>ai-service</module>
     </modules>
 
     <properties>
@@ -34,6 +37,7 @@
         <springdoc.version>3.3.0</springdoc.version>
         <awssdk.version>2.61.4</awssdk.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <anthropic.version>3.24.0</anthropic.version>
     </properties>
 
     <dependencyManagement>
@@ -66,6 +70,16 @@
                 <groupId>org.apache.pdfbox</groupId>
                 <artifactId>pdfbox</artifactId>
                 <version>${pdfbox.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.anthropic</groupId>
+                <artifactId>anthropic-java</artifactId>
+                <version>${anthropic.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.anthropic</groupId>
+                <artifactId>anthropic-java-bedrock</artifactId>
+                <version>${anthropic.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -1,5 +1,7 @@
 package com.learnify.enrollment.web;
 
+import com.learnify.common.client.EnrollmentClient.CourseAccessStatus;
+import com.learnify.common.client.TeachingStudent;
 import com.learnify.common.security.AuthUser;
 import com.learnify.common.web.ApiException;
 import com.learnify.enrollment.service.EnrollmentService;
@@ -7,6 +9,7 @@ import com.learnify.enrollment.web.EnrollmentDtos.CourseEnrollmentStats;
 import com.learnify.enrollment.web.EnrollmentDtos.EnrollRequest;
 import com.learnify.enrollment.web.EnrollmentDtos.EnrollmentDetail;
 import com.learnify.enrollment.web.EnrollmentDtos.EnrollmentView;
+import com.learnify.enrollment.web.EnrollmentDtos.PlatformEnrollmentStats;
 import com.learnify.enrollment.web.EnrollmentDtos.StudentProgress;
 import com.learnify.enrollment.web.EnrollmentDtos.WatchRequest;
 import jakarta.validation.Valid;
@@ -43,7 +46,13 @@ public class EnrollmentController {
         return enrollmentService.mine(user);
     }
 
-    /** 404 when the caller is not enrolled; other services use this to check enrollment. */
+    /** Used by other services before they show course content. */
+    @GetMapping("/me/courses/{courseId}/access")
+    public CourseAccessStatus access(AuthUser user, @PathVariable UUID courseId) {
+        return enrollmentService.access(user, courseId);
+    }
+
+    /** 404 when the caller is not enrolled. */
     @GetMapping("/me/courses/{courseId}")
     public EnrollmentDetail detail(AuthUser user, @PathVariable UUID courseId) {
         return enrollmentService.detail(user, courseId);
@@ -70,6 +79,18 @@ public class EnrollmentController {
     @PreAuthorize("hasAnyRole('teacher','admin')")
     public List<StudentProgress> students(AuthUser user, @PathVariable UUID courseId) {
         return enrollmentService.students(user, courseId);
+    }
+
+    @GetMapping("/teaching/students")
+    @PreAuthorize("hasRole('teacher')")
+    public List<TeachingStudent> teachingStudents(AuthUser user) {
+        return enrollmentService.teachingStudents(user);
+    }
+
+    @GetMapping("/platform-stats")
+    @PreAuthorize("hasRole('admin')")
+    public PlatformEnrollmentStats platformStats(@RequestParam(defaultValue = "30") int days) {
+        return enrollmentService.platformStats(Math.max(1, Math.min(days, 365)));
     }
 
     @GetMapping("/stats")

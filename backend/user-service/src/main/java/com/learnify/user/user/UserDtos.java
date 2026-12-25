@@ -1,13 +1,16 @@
 package com.learnify.user.user;
 
+import com.learnify.user.auth.ValidPassword;
 import com.learnify.user.domain.User;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -65,21 +68,34 @@ public final class UserDtos {
 
     public record ChangePasswordRequest(
             @NotBlank String currentPassword,
-            @NotBlank @Size(min = 8, max = 100, message = "Password must be 8 to 100 characters") String newPassword) {
+            @NotBlank @ValidPassword String newPassword) {
     }
 
-    /** Public-ish view of a user, for teachers and admins listing students. */
+    /** How a user appears in lists. Only admins get the email address. */
     public record UserSummary(UUID id, String fullName, String email, String avatarUrl) {
-
-        public static UserSummary from(User user) {
-            return new UserSummary(user.getId(), user.getFullName(), user.getEmail(), user.getAvatarUrl());
+        public static UserSummary from(User user, boolean withEmail) {
+            return new UserSummary(user.getId(), user.getFullName(), withEmail ? user.getEmail() : null, user.getAvatarUrl());
         }
+    }
+
+    public record AvatarUploadRequest(@NotBlank @Size(max = 200) String fileName, @NotBlank @Size(max = 100) String contentType,
+                                      @NotNull Long sizeBytes) {
+    }
+
+    public record DeleteAccountRequest(@NotBlank String password) {
+    }
+
+    public record UserStats(long users, long students, long teachers, long admins, long disabled,
+                            Map<String, Long> activePlans, List<DaySignups> signupsPerDay) {
+    }
+
+    public record DaySignups(String day, long signups) {
     }
 
     public record CreateInstructorRequest(
             @NotBlank @Email @Size(max = 320) String email,
             @NotBlank @Size(max = 200) String fullName,
-            @NotBlank @Size(min = 8, max = 100, message = "Password must be 8 to 100 characters") String password) {
+            @NotBlank @ValidPassword String password) {
     }
 
     public record UpdateRolesRequest(

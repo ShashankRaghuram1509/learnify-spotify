@@ -41,5 +41,12 @@ public class StorageProperties {
 
     private Duration uploadUrlTtl = Duration.ofMinutes(15);
 
+    /** For files that are opened once, such as hand-ins and resumes. */
     private Duration downloadUrlTtl = Duration.ofMinutes(10);
+
+    /**
+     * For course media. A player keeps requesting parts of a video from the same URL for as long as it is open, so this
+     * covers a long study session.
+     */
+    private Duration mediaUrlTtl = Duration.ofHours(4);
 }

@@ -1,10 +1,10 @@
 package com.learnify.payment.provider;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.learnify.common.web.ApiException;
 import com.learnify.payment.config.PaymentProperties;
 import com.learnify.payment.domain.Payment;
 import com.learnify.payment.web.PaymentDtos.CompletionRequest;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
@@ -13,7 +13,9 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.http.HttpStatus;
@@ -98,11 +100,44 @@ public class RazorpayProvider implements PaymentProvider {
         return request.razorpayPaymentId();
     }
 
+    @Override
+    public Optional<String> findCapturedPayment(Payment payment) {
+        RazorpayPayments found = restClient.get().uri("/v1/orders/{id}/payments", payment.getProviderOrderId())
+                .retrieve().body(RazorpayPayments.class);
+        long expected = payment.getAmount().movePointRight(2).longValueExact();
+        return found == null || found.items() == null ? Optional.empty() : found.items().stream()
+                .filter(p -> "captured".equals(p.status()) && p.amount() == expected)
+                .map(RazorpayPayment::id).findFirst();
+    }
+
+    @Override
+    public void refund(Payment payment) {
+        try {
+            restClient.post().uri("/v1/payments/{id}/refund", payment.getProviderPaymentId())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("amount", payment.getAmount().movePointRight(2).longValueExact(),
+                            "notes", Map.of("paymentId", payment.getId().toString())))
+                    .retrieve().toBodilessEntity();
+        } catch (RestClientException e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Razorpay did not accept the refund. Check the payment in its dashboard");
+        }
+    }
+
+    /** Checks a webhook: signature = hex(HMAC-SHA256(raw body, webhook secret)). */
+    public static boolean isValidSignature(byte[] body, String signature, String secret) {
+        return signature != null && MessageDigest.isEqual(hmac(body, secret).getBytes(StandardCharsets.US_ASCII),
+                signature.getBytes(StandardCharsets.UTF_8));
+    }
+
     static String sign(String payload, String secret) {
+        return hmac(payload.getBytes(StandardCharsets.UTF_8), secret);
+    }
+
+    private static String hmac(byte[] payload, String secret) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(mac.doFinal(payload));
         } catch (NoSuchAlgorithmException | InvalidKeyException e) {
             throw new IllegalStateException("HMAC-SHA256 unavailable", e);
         }
@@ -110,5 +145,13 @@ public class RazorpayProvider implements PaymentProvider {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record RazorpayOrder(String id, String status) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record RazorpayPayments(List<RazorpayPayment> items) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record RazorpayPayment(String id, String status, long amount) {
     }
 }

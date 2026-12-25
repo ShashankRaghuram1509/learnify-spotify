@@ -52,7 +52,9 @@ public final class AssessmentDtos {
             boolean proctoringEnabled,
             Integer maxAttempts,
             boolean published,
-            Instant createdAt) {
+            Instant createdAt,
+            /* True for a test the student has not started: its description and attachment are withheld. */
+            boolean contentLocked) {
     }
 
     public record SubmissionView(
@@ -91,6 +93,22 @@ public final class AssessmentDtos {
             @Size(max = 2048) String linkUrl) {
     }
 
+    public record StudentPerformance(UUID studentId, String studentName, long submitted, long graded, Double averagePercent,
+                                     long testAttempts, long testsFailedByProctoring, long violations,
+                                     Instant blockedUntil) {
+    }
+
+    public record MyPerformance(long submitted, long graded, Double averagePercent, long tests, List<GradePoint> grades) {
+    }
+
+    public record GradePoint(UUID assignmentId, String title, String type, String courseTitle, int marks, int totalMarks,
+                             Instant gradedAt) {
+    }
+
+    public record PlatformAssessmentStats(long assignments, long tests, long submissions, long waitingForGrade,
+                                          Double averagePercent, long blockedStudents) {
+    }
+
     public record GradeRequest(@NotNull @Min(0) Integer marksObtained, @Size(max = 5000) String feedback) {
     }
 
@@ -115,7 +133,8 @@ public final class AssessmentDtos {
             @NotBlank @Pattern(regexp = "[\\w.+-]+/[\\w.+-]+", message = "must be a MIME type") String contentType,
             @NotBlank @Pattern(regexp = "answer|attachment", message = "must be answer or attachment") String kind,
             UUID assignmentId,
-            UUID courseId) {
+            UUID courseId,
+            @NotNull Long sizeBytes) {
     }
 
     public record DownloadLink(String url) {

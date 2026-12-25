@@ -1,0 +1,9 @@
+{
+  "name": "learnify-api-tests",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test accounts.test.mjs assessments.test.mjs communication.test.mjs learning.test.mjs payments.test.mjs placements.test.mjs && node --test limits.test.mjs"
+  }
+}

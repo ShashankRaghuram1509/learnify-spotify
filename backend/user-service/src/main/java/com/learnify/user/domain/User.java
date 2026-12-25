@@ -71,6 +71,9 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "role", nullable = false, length = 20)
@@ -87,6 +90,27 @@ public class User extends BaseEntity {
     public User withFixedId(UUID id) {
         assignId(id);
         return this;
+    }
+
+    /** Closes the account and removes everything personal. The id stays, because other records refer to it. */
+    public void erase() {
+        deletedAt = Instant.now();
+        enabled = false;
+        email = "deleted-" + getId() + "@deleted.invalid";
+        passwordHash = "{noop}";
+        fullName = "Former user";
+        phone = null;
+        avatarUrl = null;
+        college = null;
+        address = null;
+        experienceLevel = null;
+        interests = new ArrayList<>();
+        linkedinUrl = null;
+        resumeUrl = null;
+        resumeText = null;
+        subscriptionTier = null;
+        subscriptionExpiresAt = null;
+        roles.clear();
     }
 
     public String displayName() {

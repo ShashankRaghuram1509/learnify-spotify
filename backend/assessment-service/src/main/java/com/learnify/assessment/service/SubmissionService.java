@@ -15,6 +15,7 @@ import com.learnify.assessment.web.AssessmentDtos.SubmissionDetail;
 import com.learnify.assessment.web.AssessmentDtos.SubmissionView;
 import com.learnify.assessment.web.AssessmentDtos.SubmitRequest;
 import com.learnify.common.events.Events;
+import com.learnify.common.events.NotificationRequestedEvent;
 import com.learnify.common.events.SubmissionGradedEvent;
 import com.learnify.common.messaging.OutboxService;
 import com.learnify.common.security.AuthUser;
@@ -28,8 +29,11 @@ import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Submissions and timed test attempts. Proctoring rules follow the original app: an attempt that ends with
@@ -57,8 +61,11 @@ public class SubmissionService {
     private final TestBlockRepository blocks;
     private final AssessmentAccess access;
     private final OutboxService outbox;
+    private final AssessmentFiles files;
+    private final TransactionTemplate tx;
 
     /** Submits (or replaces, until graded) the answer to an assignment. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public SubmissionView submitAssignment(AuthUser user, UUID assignmentId, SubmitRequest request) {
         Assignment assignment = access.requireViewable(user, assignmentId);
         if (assignment.isTest()) {
@@ -70,27 +77,39 @@ public class SubmissionService {
         if (late && !assignment.isAllowLateSubmission()) {
             throw ApiException.badRequest("The deadline has passed");
         }
-        Submission submission = submissions.findByAssignmentIdAndStudentIdOrderByAttemptNumberDesc(assignmentId, user.id())
-                .stream().findFirst()
-                .orElseGet(() -> new Submission(assignmentId, user.id(), user.displayName(), 1, Submission.SUBMITTED));
-        if (Submission.GRADED.equals(submission.getStatus())) {
-            throw ApiException.conflict("This assignment is already graded");
-        }
-        applyAnswer(submission, assignment, user, request);
-        submission.setStatus(Submission.SUBMITTED);
-        submission.setStudentName(user.displayName());
-        submission.setSubmittedAt(now);
-        submission.setLate(late);
-        return Views.submission(submissions.saveAndFlush(submission), assignment.getTotalMarks());
+        String fileKey = files.secureAnswer(assignmentId, user.id(), request.fileKey());
+        return tx.execute(status -> {
+            Submission submission = submissions.findIds(assignmentId, user.id(), Limit.of(1)).stream().findFirst()
+                    .flatMap(submissions::findForUpdate)
+                    .orElseGet(() -> new Submission(assignmentId, user.id(), user.displayName(), 1, Submission.SUBMITTED));
+            if (Submission.GRADED.equals(submission.getStatus())) {
+                throw ApiException.conflict("This assignment is already graded");
+            }
+            applyAnswer(submission, assignment, request, fileKey);
+            submission.setStatus(Submission.SUBMITTED);
+            submission.setStudentName(user.displayName());
+            submission.setSubmittedAt(now);
+            submission.setLate(late);
+            return Views.submission(submissions.saveAndFlush(submission), assignment.getTotalMarks());
+        });
     }
 
     /** Starts a timed test attempt, or resumes the one in progress. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public SubmissionView startAttempt(AuthUser user, UUID assignmentId) {
         Assignment assignment = access.requireViewable(user, assignmentId);
         if (!assignment.isTest()) {
             throw ApiException.badRequest("Only tests have attempts");
         }
         requireStudentAccess(user, assignment);
+        for (UUID expired : submissions.findExpiredAttemptsOf(assignmentId, user.id(), Instant.now().minus(GRACE))) {
+            tx.executeWithoutResult(status -> finalizeExpired(expired));
+        }
+        return tx.execute(status -> openAttempt(user, assignment));
+    }
+
+    private SubmissionView openAttempt(AuthUser user, Assignment assignment) {
+        UUID assignmentId = assignment.getId();
         Instant now = Instant.now();
         blocks.findByStudentIdAndAssignmentId(user.id(), assignmentId).filter(b -> b.isBlocked(now)).ifPresent(b -> {
             throw ApiException.forbidden("Because of repeated proctoring violations you can take this test again on "
@@ -99,10 +118,7 @@ public class SubmissionService {
         List<Submission> attempts = submissions.findByAssignmentIdAndStudentIdOrderByAttemptNumberDesc(assignmentId, user.id());
         for (Submission attempt : attempts) {
             if (attempt.isInProgress()) {
-                if (attempt.getDeadlineAt() == null || now.isBefore(attempt.getDeadlineAt().plus(GRACE))) {
-                    return Views.submission(attempt, assignment.getTotalMarks());
-                }
-                finalizeAttempt(attempt, assignment, attempt.getDeadlineAt());
+                return Views.submission(attempt, assignment.getTotalMarks());
             }
         }
         if (assignment.getMaxAttempts() != null && attempts.size() >= assignment.getMaxAttempts()) {
@@ -121,19 +137,71 @@ public class SubmissionService {
     }
 
     /** Hands in a test attempt. Answers arriving after the time limit (plus grace) are kept but marked late. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public SubmissionView submitAttempt(AuthUser user, UUID submissionId, SubmitRequest request) {
+        String fileKey = secureAttemptFile(user, submissionId, request.fileKey());
+        return tx.execute(status -> {
+            Submission attempt = lockAttempt(user, submissionId);
+            Assignment assignment = access.requireAssignment(attempt.getAssignmentId());
+            applyAnswer(attempt, assignment, request, fileKey);
+            Instant now = Instant.now();
+            attempt.setLate(attempt.getDeadlineAt() != null && now.isAfter(attempt.getDeadlineAt().plus(GRACE)));
+            finalizeAttempt(attempt, assignment, now);
+            return Views.submission(attempt, assignment.getTotalMarks());
+        });
+    }
+
+    /**
+     * Saves the answer so far. If the phone dies or the time runs out, this is what gets handed in. An unfinished link is
+     * left out instead of refused.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void saveDraft(AuthUser user, UUID submissionId, SubmitRequest request) {
+        String fileKey = secureAttemptFile(user, submissionId, request.fileKey());
+        tx.executeWithoutResult(status -> {
+            Submission attempt = lockAttempt(user, submissionId);
+            if (attempt.getDeadlineAt() != null && Instant.now().isAfter(attempt.getDeadlineAt().plus(GRACE))) {
+                throw ApiException.conflict("The time for this test is over");
+            }
+            String link = blankToNull(request.linkUrl());
+            attempt.setContent(blankToNull(request.content()));
+            attempt.setLinkUrl(Views.isHttpUrl(link) ? link : null);
+            if (fileKey != null) {
+                attempt.setFileKey(blankToNull(fileKey));
+            }
+        });
+    }
+
+    private Submission lockAttempt(AuthUser user, UUID submissionId) {
         Submission attempt = submissions.findForUpdate(submissionId)
                 .filter(s -> s.getStudentId().equals(user.id()))
                 .orElseThrow(() -> ApiException.notFound("Attempt not found"));
-        Assignment assignment = access.requireAssignment(attempt.getAssignmentId());
         if (!attempt.isInProgress()) {
             throw ApiException.conflict("This attempt was already submitted");
         }
-        applyAnswer(attempt, assignment, user, request);
-        Instant now = Instant.now();
-        attempt.setLate(attempt.getDeadlineAt() != null && now.isAfter(attempt.getDeadlineAt().plus(GRACE)));
-        finalizeAttempt(attempt, assignment, now);
-        return Views.submission(attempt, assignment.getTotalMarks());
+        return attempt;
+    }
+
+    private String secureAttemptFile(AuthUser user, UUID submissionId, String fileKey) {
+        if (fileKey == null || fileKey.isBlank()) {
+            return fileKey;
+        }
+        Submission attempt = submissions.findById(submissionId).filter(s -> s.getStudentId().equals(user.id()))
+                .orElseThrow(() -> ApiException.notFound("Attempt not found"));
+        return files.secureAnswer(attempt.getAssignmentId(), user.id(), fileKey);
+    }
+
+    /** A teacher forgives a student's proctoring failures, so they can take the test again before the block ends. */
+    public void unblock(AuthUser user, UUID assignmentId, UUID studentId) {
+        Assignment assignment = access.requireManageable(user, assignmentId);
+        blocks.findForUpdate(studentId, assignmentId).ifPresent(block -> {
+            block.setBlockedUntil(null);
+            block.setFailedAttempts(0);
+            block.setViolationCount(0);
+            outbox.enqueue(Events.NOTIFICATION_REQUESTED, NotificationRequestedEvent.of(studentId, "assignment",
+                    "You can take " + assignment.getTitle() + " again", "Your teacher removed the block on this test.",
+                    "/assignment/" + assignmentId, false));
+        });
     }
 
     public ProctoringResult recordProctoringEvent(AuthUser user, UUID submissionId, ProctoringEventRequest request) {
@@ -167,7 +235,7 @@ public class SubmissionService {
         submission.setGradedAt(now);
         outbox.enqueue(Events.SUBMISSION_GRADED, new SubmissionGradedEvent(UUID.randomUUID(), submission.getId(),
                 assignment.getId(), assignment.getCourseId(), submission.getStudentId(), assignment.getType(),
-                request.marksObtained(), assignment.getTotalMarks(), now));
+                assignment.getTitle(), request.marksObtained(), assignment.getTotalMarks(), now));
         return Views.submission(submission, assignment.getTotalMarks());
     }
 
@@ -175,7 +243,7 @@ public class SubmissionService {
     public List<SubmissionView> forAssignment(AuthUser user, UUID assignmentId) {
         Assignment assignment = access.requireManageable(user, assignmentId);
         return submissions.findByAssignmentIdOrderBySubmittedAtDescCreatedAtDesc(assignmentId).stream()
-                .map(s -> Views.submission(s, assignment.getTotalMarks()))
+                .map(s -> Views.submissionRow(s, assignment.getTotalMarks()))
                 .toList();
     }
 
@@ -198,7 +266,8 @@ public class SubmissionService {
             throw ApiException.notFound("Submission not found");
         }
         return new SubmissionDetail(Views.submission(submission, assignment.getTotalMarks()), Views.assignment(assignment),
-                proctoringEvents.findBySubmissionIdOrderByOccurredAtAsc(submissionId).stream().map(Views::event).toList());
+                !manager ? List.of()
+                        : proctoringEvents.findBySubmissionIdOrderByOccurredAtAsc(submissionId).stream().map(Views::event).toList());
     }
 
     /** Closes an attempt whose time ran out without the student submitting it (see ExpiredAttemptsJob). */
@@ -237,20 +306,16 @@ public class SubmissionService {
         }
     }
 
-    private static void applyAnswer(Submission submission, Assignment assignment, AuthUser user, SubmitRequest request) {
+    private static void applyAnswer(Submission submission, Assignment assignment, SubmitRequest request, String securedFile) {
         String content = blankToNull(request.content());
         // An omitted fileKey keeps the file already attached (the app never sees its key); "" removes it.
-        String fileKey = request.fileKey() == null ? submission.getFileKey() : blankToNull(request.fileKey());
+        String fileKey = securedFile == null ? submission.getFileKey() : blankToNull(securedFile);
         String link = blankToNull(request.linkUrl());
-        if (fileKey != null && (!fileKey.startsWith(AssignmentService.UploadPrefixes.answers(assignment.getId(), user.id()))
-                || fileKey.contains(".."))) {
-            throw ApiException.badRequest("fileKey must be a file you uploaded for this assignment");
-        }
         if (link != null && !Views.isHttpUrl(link)) {
             throw ApiException.badRequest("linkUrl must be an http(s) link");
         }
-        boolean externalForm = Views.isHttpUrl(assignment.getAttachmentUrl()) && assignment.isTest();
-        if (content == null && fileKey == null && link == null && !externalForm) {
+        // A test may be handed in blank: the attempt is over either way, and the answers can be in an external form.
+        if (content == null && fileKey == null && link == null && !assignment.isTest()) {
             throw ApiException.badRequest("Add an answer, a file or a link");
         }
         submission.setContent(content);

@@ -17,6 +17,8 @@ learnify:
       - GET /api/payments/plans
       - GET /api/payments/checkout/**
       - POST /api/payments/checkout/**
+      # Signed by Razorpay
+      - POST /api/payments/webhooks/razorpay
   services:
     course-url: ${COURSE_SERVICE_URL:http://localhost:8082}
   payments:
@@ -28,6 +30,7 @@ learnify:
     razorpay:
       key-id: ${RAZORPAY_KEY_ID:}
       key-secret: ${RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
     # Plans and prices from the original Learnify upgrade page. Each plan lasts one year.
     plans:
       - name: Lite

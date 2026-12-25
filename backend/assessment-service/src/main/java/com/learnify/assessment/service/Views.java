@@ -21,12 +21,17 @@ final class Views {
     }
 
     static AssignmentView assignment(Assignment a) {
+        return assignment(a, false);
+    }
+
+    /** @param locked hides a test's questions from a student who has not started it */
+    static AssignmentView assignment(Assignment a, boolean locked) {
         String attachment = a.getAttachmentUrl();
         boolean link = isHttpUrl(attachment);
         return new AssignmentView(a.getId(), a.getCourseId(), a.getCourseTitle(), a.getTeacherId(), a.getTitle(),
-                a.getDescription(), a.getType(), a.getDueDate(), a.getTotalMarks(), a.getDurationMinutes(),
-                link ? attachment : null, attachment != null && !link, a.isAllowLateSubmission(), a.isProctoringEnabled(),
-                a.getMaxAttempts(), a.isPublished(), a.getCreatedAt());
+                locked ? null : a.getDescription(), a.getType(), a.getDueDate(), a.getTotalMarks(), a.getDurationMinutes(),
+                link && !locked ? attachment : null, attachment != null && !link, a.isAllowLateSubmission(), a.isProctoringEnabled(),
+                a.getMaxAttempts(), a.isPublished(), a.getCreatedAt(), locked);
     }
 
     static SubmissionView submission(Submission s, int totalMarks) {
@@ -34,6 +39,13 @@ final class Views {
                 s.getStatus(), s.getContent(), s.getFileKey() != null, s.getLinkUrl(), s.getStartedAt(), s.getSubmittedAt(),
                 s.getDeadlineAt(), s.isLate(), s.getViolationCount(), s.getMarksObtained(), totalMarks, s.getFeedback(),
                 s.getGradedAt());
+    }
+
+    /** For lists: leaves out the answer, which can be long. */
+    static SubmissionView submissionRow(Submission s, int totalMarks) {
+        return new SubmissionView(s.getId(), s.getAssignmentId(), s.getStudentId(), s.getStudentName(), s.getAttemptNumber(),
+                s.getStatus(), null, s.getFileKey() != null, s.getLinkUrl(), s.getStartedAt(), s.getSubmittedAt(),
+                s.getDeadlineAt(), s.isLate(), s.getViolationCount(), s.getMarksObtained(), totalMarks, null, s.getGradedAt());
     }
 
     static ProctoringEventView event(ProctoringEvent e) {

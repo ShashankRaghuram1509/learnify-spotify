@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -52,6 +53,16 @@ public final class EnrollmentDtos {
     }
 
     public record CourseEnrollmentStats(UUID courseId, long students, long completed, double averageProgress) {
+    }
+
+    public record PlatformEnrollmentStats(long enrollments, long students, long completions, double averageProgress,
+                                          long minutesWatched, List<DayEnrollments> perDay, List<TopCourse> topCourses) {
+    }
+
+    public record DayEnrollments(String day, long enrollments, long completions) {
+    }
+
+    public record TopCourse(UUID courseId, String courseTitle, long students, long completed, double averageProgress) {
     }
 
     public record CertificateView(

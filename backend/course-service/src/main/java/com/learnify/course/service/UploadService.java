@@ -6,6 +6,7 @@ import com.learnify.common.storage.StorageService;
 import com.learnify.common.web.ApiException;
 import com.learnify.course.web.CourseDtos.UploadRequest;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -26,6 +27,10 @@ public class UploadService {
     private static final Set<String> BLOCKED_TYPES = Set.of("text/html", "application/xhtml+xml", "image/svg+xml",
             "application/javascript", "text/javascript");
 
+    private static final long MB = 1024L * 1024;
+    private static final Map<String, Long> MAX_BYTES = Map.of(
+            "thumbnail", 10 * MB, "intro", 500 * MB, "lesson", 2048 * MB, "resource", 200 * MB);
+
     private final ObjectProvider<StorageService> storage;
     private final CourseAccess access;
 
@@ -34,6 +39,7 @@ public class UploadService {
         if (storageService == null) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "File storage is not configured");
         }
+        StorageService.requireSize(request.sizeBytes(), MAX_BYTES.getOrDefault(request.kind(), MB));
         String contentType = request.contentType().toLowerCase(Locale.ROOT);
         String prefix = switch (request.kind()) {
             case "thumbnail" -> {
@@ -60,7 +66,8 @@ public class UploadService {
             }
             default -> throw ApiException.badRequest("Unknown upload kind");
         };
-        return storageService.presignUpload(StorageService.buildKey(prefix, request.fileName()), contentType);
+        return storageService.presignUpload(StorageService.buildKey(prefix, request.fileName()), contentType,
+                request.sizeBytes());
     }
 
     private String publicPrefix(AuthUser user, UploadRequest request) {

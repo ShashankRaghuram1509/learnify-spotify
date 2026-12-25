@@ -1,7 +1,10 @@
 package com.learnify.user.user;
 
 import com.learnify.common.security.AuthUser;
+import com.learnify.common.storage.PresignedUpload;
+import com.learnify.user.user.UserDtos.AvatarUploadRequest;
 import com.learnify.user.user.UserDtos.ChangePasswordRequest;
+import com.learnify.user.user.UserDtos.DeleteAccountRequest;
 import com.learnify.user.user.UserDtos.SubscriptionResponse;
 import com.learnify.user.user.UserDtos.UpdateProfileRequest;
 import com.learnify.user.user.UserDtos.UserResponse;
@@ -28,6 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+    private final AvatarService avatarService;
+    private final AccountDeletionService accountDeletionService;
 
     @GetMapping("/me")
     public UserResponse me(AuthUser user) {
@@ -46,15 +51,28 @@ public class UserController {
         userService.changePassword(user.id(), request);
     }
 
+    @PostMapping("/me/avatar-upload")
+    public PresignedUpload avatarUpload(AuthUser user, @Valid @RequestBody AvatarUploadRequest request) {
+        return avatarService.presign(user, request);
+    }
+
+    /** Closes the account and removes its personal data. This cannot be undone. */
+    @PostMapping("/me/delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAccount(AuthUser user, @Valid @RequestBody DeleteAccountRequest request) {
+        accountDeletionService.delete(user.id(), request.password());
+    }
+
     @GetMapping("/me/subscription")
     public SubscriptionResponse mySubscription(AuthUser user) {
         return SubscriptionResponse.from(userService.get(user.id()), Instant.now());
     }
 
-    /** Names and emails of several users, for teacher and admin screens (for example a submissions list). */
+    /** Names of several users, for teacher and admin screens (for example a submissions list). */
     @GetMapping("/summaries")
     @PreAuthorize("hasAnyRole('teacher', 'admin')")
-    public List<UserSummary> summaries(@RequestParam List<UUID> ids) {
-        return userService.findAll(ids.stream().distinct().limit(200).toList()).stream().map(UserSummary::from).toList();
+    public List<UserSummary> summaries(AuthUser user, @RequestParam List<UUID> ids) {
+        return userService.findAll(ids.stream().distinct().limit(200).toList()).stream()
+                .map(u -> UserSummary.from(u, user.isAdmin())).toList();
     }
 }

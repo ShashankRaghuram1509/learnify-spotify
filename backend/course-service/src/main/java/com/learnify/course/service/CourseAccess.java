@@ -36,8 +36,10 @@ public class CourseAccess {
         return user.isAdmin() || (user.isTeacher() && course.isOwnedBy(user.id()));
     }
 
-    public boolean canViewContent(AuthUser user, Course course) {
-        return user.isAdmin() || course.isOwnedBy(user.id()) || enrollmentClient.isEnrolled(course.getId());
+    public void requireContentAccess(AuthUser user, Course course) {
+        if (!user.isAdmin() && !course.isOwnedBy(user.id())) {
+            enrollmentClient.requireAccess(course.getId(), "Enroll in this course to see its lessons");
+        }
     }
 
     public boolean isEnrolled(UUID courseId) {

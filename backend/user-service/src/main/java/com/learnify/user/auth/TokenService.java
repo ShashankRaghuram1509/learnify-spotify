@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TokenService {
 
+    static final Duration RETRY_WINDOW = Duration.ofSeconds(60);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final JwtEncoder jwtEncoder;
@@ -67,13 +68,23 @@ public class TokenService {
 
     /**
      * Exchanges a refresh token for a new token pair. The old token is revoked. If a revoked token is presented
-     * again it was probably stolen, so every token of that user is revoked.
+     * again it was probably stolen, so every token of that user is revoked. A token that was replaced within the last
+     * minute is the exception: the app may not have received the answer, or two tabs refreshed together.
      */
     @Transactional(noRollbackFor = ApiException.class)
     public RotationResult rotate(String rawRefreshToken) {
+        String hash = sha256(rawRefreshToken);
+        UUID userId = refreshTokens.findOwner(hash).orElseThrow(() -> ApiException.unauthorized("Invalid refresh token"));
+        // The lock comes first: two uses of one token, or a refresh during a password change, must not both succeed.
+        User user = users.findForUpdate(userId)
+                .filter(User::isEnabled)
+                .orElseThrow(() -> ApiException.unauthorized("Account is not available"));
         Instant now = Instant.now();
-        RefreshToken token = refreshTokens.findByTokenHash(sha256(rawRefreshToken))
+        RefreshToken token = refreshTokens.findByTokenHash(hash)
                 .orElseThrow(() -> ApiException.unauthorized("Invalid refresh token"));
+        if (token.isRevoked() && token.isRetry(now, RETRY_WINDOW)) {
+            return new RotationResult(user, issue(user));
+        }
         if (token.isRevoked()) {
             int revoked = refreshTokens.revokeAllForUser(token.getUserId(), now);
             log.warn("Revoked refresh token reused for user {}; revoked {} active tokens", token.getUserId(), revoked);
@@ -82,10 +93,7 @@ public class TokenService {
         if (token.isExpired(now)) {
             throw ApiException.unauthorized("Refresh token has expired");
         }
-        token.revoke(now);
-        User user = users.findById(token.getUserId())
-                .filter(User::isEnabled)
-                .orElseThrow(() -> ApiException.unauthorized("Account is not available"));
+        token.rotate(now);
         return new RotationResult(user, issue(user));
     }
 
