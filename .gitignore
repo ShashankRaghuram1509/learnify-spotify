@@ -29,7 +29,6 @@ dist-ssr
 
 # Local settings for docker compose; may hold Razorpay keys (.env.example is the template)
 .env.local
-# Does not protect the .env next to this file: the original web app keeps that one in git
 .env
 
 # Coverage
