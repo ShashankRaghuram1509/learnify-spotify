@@ -1,4 +1,5 @@
-// Helpers for the end-to-end API tests. They run against a local stack started with `docker compose up -d`.
+// Helpers for the end-to-end API tests. They run against a local stack started with `docker compose up -d`,
+// plus `--env-file .env.local` if you have that file: the tests read their settings from it too.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 

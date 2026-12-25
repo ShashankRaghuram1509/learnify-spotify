@@ -104,7 +104,7 @@ terraform apply
 The services start in a minute or two. Check them:
 
 ```powershell
-aws ecs describe-services --cluster (terraform output -raw ecs_cluster) --services gateway user-service course-service enrollment-service assessment-service payment-service communication-service placement-service --query "services[].[serviceName,runningCount,desiredCount]" --output table
+aws ecs describe-services --cluster (terraform output -raw ecs_cluster) --services gateway user-service course-service enrollment-service assessment-service payment-service communication-service placement-service ai-service --query "services[].[serviceName,runningCount,desiredCount]" --output table
 ```
 
 ```powershell

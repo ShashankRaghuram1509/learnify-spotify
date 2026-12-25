@@ -44,7 +44,8 @@ The login details for the RabbitMQ and storage consoles are in `docker-compose.y
 docker compose --env-file .env.local up -d
 ```
 
-Git ignores `.env.local`, so keys are safe there. Never put keys in `.env`: that file belongs to the original web app
+Use this form every time, also with `--build`: plain `docker compose up` goes back to the defaults. Git ignores
+`.env.local`, so keys are safe there. Never put keys in `.env`: that file belongs to the original web app
 and is committed.
 
 **Payments** run in simulated mode locally: the checkout page has a test button and no money moves. To try
@@ -147,7 +148,7 @@ cd infra/aws; terraform init -backend=false; terraform test
 
 The Terraform test runs against a mocked AWS provider, so it needs no AWS account.
 
-With `docker compose up -d` running, these walk through whole journeys over HTTP: buying a course, taking a proctored test,
+With the backend running (started with `--env-file .env.local` if you have that file), these walk through whole journeys over HTTP: buying a course, taking a proctored test,
 live chat, applying for a job, refunds, deleting an account:
 
 ```powershell

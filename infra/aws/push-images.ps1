@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Run after the first `terraform apply`. Needs Docker Desktop, the AWS CLI (signed in) and Terraform.
-  It prints the tag at the end; deploy that tag with:  terraform apply -var "image_tag=<tag>"
+  It prints the tag at the end; to deploy it, set image_tag = "<tag>" in terraform.tfvars and run terraform apply.
 
 .EXAMPLE
   .\push-images.ps1
@@ -57,5 +57,5 @@ foreach ($service in $Services) {
 }
 
 Write-Host ''
-Write-Host "Pushed tag $Tag. Start or update the services with:"
-Write-Host "  terraform apply -var `"image_tag=$Tag`""
+Write-Host "Pushed tag $Tag. To start or update the services, set this in terraform.tfvars and run terraform apply:"
+Write-Host "  image_tag = `"$Tag`""
